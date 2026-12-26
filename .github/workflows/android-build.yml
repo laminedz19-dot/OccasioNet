@@ -156,9 +156,20 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        shell: bash
         run: |
-          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/occasionet-release.jks"
+          set -euo pipefail
+          # GitHub Secrets may contain pasted line breaks or spaces; normalize whitespace.
+          CLEAN_KEYSTORE_B64="$(printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]')"
+          echo "Normalized Base64 character count: ${#CLEAN_KEYSTORE_B64}"
+          if [[ ! "$CLEAN_KEYSTORE_B64" =~ ^[A-Za-z0-9+/]*={0,2}$ ]]; then
+            echo "::error::The keystore secret contains characters outside the Base64 alphabet."
+            exit 1
+          fi
+          printf '%s' "$CLEAN_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/occasionet-release.jks"
           test -s "$RUNNER_TEMP/occasionet-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/occasionet-release.jks" -alias occasionet -storepass "$STORE_PASSWORD_SECRET" >/dev/null
+          echo "Keystore decoded and alias 'occasionet' verified."
           echo "KEYSTORE_PATH=$RUNNER_TEMP/occasionet-release.jks" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
