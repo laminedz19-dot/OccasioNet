@@ -55,7 +55,8 @@ begin
   end if;
   return new;
 end;
-$$;
+$;
+revoke all on function private.handle_auth_user() from public;
 drop trigger if exists on_auth_user_created_or_changed on auth.users;
 create trigger on_auth_user_created_or_changed
   after insert or update on auth.users
