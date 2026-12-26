@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -23,7 +27,7 @@ jobs:
         run: python scripts/verify_location_seed.py
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.4'
           cache: true
       - name: Generate platform scaffolding
         run: flutter create --platforms=android,ios,web --project-name occasionet .
