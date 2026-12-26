@@ -156,6 +156,7 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD_SECRET: ${{ secrets.RELEASE_STORE_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
