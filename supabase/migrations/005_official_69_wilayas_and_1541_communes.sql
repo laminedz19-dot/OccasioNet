@@ -1639,8 +1639,7 @@ SET name_ar = EXCLUDED.name_ar,
 
 ALTER TABLE public.communes ADD COLUMN IF NOT EXISTS ons_code TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_communes_ons_code
-    ON public.communes (ons_code)
-    WHERE ons_code IS NOT NULL;
+    ON public.communes (ons_code);
 
 -- Explicit bridge for the 90 reference communes seeded by migration 004.
 -- Any other legacy rows remain untouched; no user-created row is deleted.
