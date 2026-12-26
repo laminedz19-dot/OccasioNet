@@ -7,7 +7,7 @@ assert len(files) == 4, f"expected 4 seed migrations, got {len(files)}"
 wilayas = []
 for path in files:
     sql = path.read_text(encoding="utf-8")
-    match = re.search(r"location_data jsonb := \\$locations\\$(.*?)\\$locations\\$::jsonb", sql, re.S)
+    match = re.search(r"location_data jsonb := \$locations\$(.*?)\$locations\$::jsonb", sql, re.S)
     assert match, f"location seed payload missing from {path}"
     wilayas.extend(json.loads(match.group(1)))
 assert len(wilayas) == 69, f"expected 69 wilayas, got {len(wilayas)}"
