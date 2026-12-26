@@ -116,8 +116,8 @@ jobs:
           adb -s emulator-5554 logcat -d -b all -v time || true
 
 
-  release-single-app:
-    name: Build and verify signed OccasioNet release
+  release-app-module:
+    name: Build and verify signed OccasioNet app release
     runs-on: ubuntu-latest
     if: ${{ github.event_name != 'pull_request' }}
     steps:
@@ -165,7 +165,7 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build signed APK and AAB (single app module)
+      - name: Build signed APK and AAB (:app module)
         if: steps.signing.outputs.ready == 'true'
         env:
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
