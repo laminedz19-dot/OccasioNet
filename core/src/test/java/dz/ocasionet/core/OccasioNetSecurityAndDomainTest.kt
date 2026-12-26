@@ -328,8 +328,8 @@ class OccasioNetSecurityAndDomainTest {
     }
 
     @Test
-    fun `14 - SQL tables and RPC names match Kotlin schema contract and 58 Algerian wilayas`() {
-        assertEquals(58, AlgeriaGeographyCatalog.wilayas.size)
+    fun `14 - SQL tables and RPC names match Kotlin schema contract and 69 Algerian wilayas`() {
+        assertEquals(69, AlgeriaGeographyCatalog.wilayas.size)
         assertEquals(12, SupabaseSchemaContract.REQUIRED_TABLES.size)
         assertEquals(7, SupabaseSchemaContract.REQUIRED_RPCS.size)
 
