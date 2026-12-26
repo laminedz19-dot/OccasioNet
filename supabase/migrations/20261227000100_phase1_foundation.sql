@@ -175,4 +175,3 @@ create policy "ad_images_owner_delete" on storage.objects for delete to authenti
 
 create policy "payment_proofs_owner_or_admin_read" on storage.objects for select to authenticated using (bucket_id = 'payment-proofs' and ((storage.foldername(name))[1] = (select auth.uid())::text or (select private.is_admin())));
 create policy "payment_proofs_owner_upload" on storage.objects for insert to authenticated with check (bucket_id = 'payment-proofs' and (storage.foldername(name))[1] = (select auth.uid())::text);
-create policy "payment_proofs_owner_delete_pending" on storage.objects for delete to authenticated using (bucket_id = 'payment-proofs' and (storage.foldername(name))[1] = (select auth.uid())::text);
