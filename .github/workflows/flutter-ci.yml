@@ -23,8 +23,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install SQL parser
+        run: python -m pip install pglast==7.10
       - name: Verify official location seed
         run: python scripts/verify_location_seed.py
+      - name: Validate PostgreSQL migration and test syntax
+        run: python scripts/verify_sql_syntax.py
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
