@@ -32,8 +32,8 @@ as $$
   );
 $$;
 revoke all on function private.is_admin() from public;
-grant usage on schema private to authenticated;
-grant execute on function private.is_admin() to authenticated;
+grant usage on schema private to anon, authenticated;
+grant execute on function private.is_admin() to anon, authenticated;
 
 create or replace function private.handle_auth_user()
 returns trigger
