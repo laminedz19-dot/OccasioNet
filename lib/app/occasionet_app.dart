@@ -34,6 +34,7 @@ class _OccasionetAppState extends State<OccasionetApp> {
         darkTheme: AppTheme.dark(),
         themeMode: _themeMode,
         locale: _locale,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('ar'), Locale('fr')],
         home: HomePage(
           locale: _locale,
