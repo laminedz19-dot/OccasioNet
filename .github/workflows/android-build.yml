@@ -11,6 +11,7 @@ jobs:
   build-and-test:
     name: Build OccasioNet User & Admin APKs
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: 1. Checkout Repository
@@ -110,7 +111,11 @@ jobs:
 
       - name: 14. Collect Android UI Test Diagnostics
         if: ${{ failure() }}
+        timeout-minutes: 2
         run: |
-          adb devices -l || true
-          adb -s emulator-5554 shell getprop || true
-          adb -s emulator-5554 logcat -d -b all -v time || true
+          echo "=== Connected devices ==="
+          timeout 15s adb devices -l || true
+          echo "=== Selected emulator properties (limited) ==="
+          timeout 15s adb -s emulator-5554 shell getprop 2>&1 | head -n 100 || true
+          echo "=== Recent emulator logcat (limited) ==="
+          timeout 20s adb -s emulator-5554 logcat -d -b all -v time 2>&1 | tail -n 300 || true
