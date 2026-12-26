@@ -142,13 +142,21 @@ create policy "profiles_insert_self" on public.profiles for insert to authentica
 create policy "profiles_update_self_or_admin" on public.profiles for update to authenticated using ((select auth.uid()) = id or (select private.is_admin())) with check ((select auth.uid()) = id or (select private.is_admin()));
 
 create policy "wilayas_public_read" on public.wilayas for select to anon, authenticated using (true);
-create policy "wilayas_admin_manage" on public.wilayas for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "wilayas_admin_insert" on public.wilayas for insert to authenticated with check ((select private.is_admin()));
+create policy "wilayas_admin_update" on public.wilayas for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "wilayas_admin_delete" on public.wilayas for delete to authenticated using ((select private.is_admin()));
 create policy "communes_public_read" on public.communes for select to anon, authenticated using (true);
-create policy "communes_admin_manage" on public.communes for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "communes_admin_insert" on public.communes for insert to authenticated with check ((select private.is_admin()));
+create policy "communes_admin_update" on public.communes for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "communes_admin_delete" on public.communes for delete to authenticated using ((select private.is_admin()));
 create policy "categories_active_public_read" on public.categories for select to anon, authenticated using (is_active or (select private.is_admin()));
-create policy "categories_admin_manage" on public.categories for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "categories_admin_insert" on public.categories for insert to authenticated with check ((select private.is_admin()));
+create policy "categories_admin_update" on public.categories for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "categories_admin_delete" on public.categories for delete to authenticated using ((select private.is_admin()));
 create policy "app_settings_public_read" on public.app_settings for select to anon, authenticated using (is_public or (select private.is_admin()));
-create policy "app_settings_admin_manage" on public.app_settings for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "app_settings_admin_insert" on public.app_settings for insert to authenticated with check ((select private.is_admin()));
+create policy "app_settings_admin_update" on public.app_settings for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "app_settings_admin_delete" on public.app_settings for delete to authenticated using ((select private.is_admin()));
 
 -- No direct client access to role assignments; only the auth trigger manages the initial admin grant.
 revoke all on public.user_roles from anon, authenticated;
