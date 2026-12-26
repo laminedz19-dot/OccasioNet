@@ -77,7 +77,19 @@ class OccasioNetRepository(
 
     suspend fun syncLocalPreferencesFromDataStore(): LocalUserPreferences {
         val store = dataStoreRepository ?: SupabaseClient.dataStoreRepository ?: return _localUserPreferences.value
-        val prefs = store.getUserPreferences()
+        val storedPrefs = store.getUserPreferences()
+        // Older app builds stored placeholder commune IDs. Keep the wilaya preference,
+        // but clear a commune selection that no longer exists in the official ONS catalog.
+        val hasValidCommune = storedPrefs.preferredCommuneId == null ||
+            (storedPrefs.preferredWilayaCode != null &&
+                AlgeriaGeographyCatalog.isCommuneInWilaya(
+                    storedPrefs.preferredCommuneId,
+                    storedPrefs.preferredWilayaCode
+                ))
+        val prefs = if (hasValidCommune) storedPrefs else {
+            store.setPreferredLocation(storedPrefs.preferredWilayaCode, null)
+            storedPrefs.copy(preferredCommuneId = null)
+        }
         _localUserPreferences.value = prefs
         if (prefs.darkModeEnabled) {
             dz.ocasionet.core.ui.theme.OccasioNetPaletteStore.selectPalette(
