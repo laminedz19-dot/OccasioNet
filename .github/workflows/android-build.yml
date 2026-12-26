@@ -146,8 +146,8 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD_SECRET" || -z "$KEY_PASSWORD_SECRET" ]]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets are not configured; signed release build is skipped."
+            echo "::error::Missing one or more release signing secrets (RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_PASSWORD)."
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
