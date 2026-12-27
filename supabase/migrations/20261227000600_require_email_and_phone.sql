@@ -22,7 +22,7 @@ begin
     raise exception 'A phone number is required to create an account';
   end if;
 
-  if normalized_phone is not null and normalized_phone !~ '^\\+[1-9][0-9]{7,14}$' then
+  if (normalized_phone is not null and normalized_phone !~ '^[+][1-9][0-9]{7,14}$') then
     raise exception 'Phone number must be in international E.164 format';
   end if;
 
