@@ -8,4 +8,17 @@ void main() {
     expect(find.text('تصفح حسب الفئة'), findsOneWidget);
     expect(find.text('الإعلانات الحديثة'), findsOneWidget);
   });
+
+  testWidgets('account registration requires a phone number', (tester) async {
+    await tester.pumpWidget(const OccasionetApp());
+
+    await tester.tap(find.byTooltip('تسجيل الدخول أو إنشاء حساب'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('رقم الهاتف *'), findsOneWidget);
+    await tester.tap(find.text('إنشاء حساب'));
+    await tester.pump();
+
+    expect(find.text('رقم الهاتف إجباري.'), findsOneWidget);
+  });
 }
