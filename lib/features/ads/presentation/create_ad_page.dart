@@ -270,14 +270,14 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              initialValue: _categoryId,
+                              value: _categoryId,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'الفئة' : 'Catégorie',
                                 border: const OutlineInputBorder(),
                               ),
-                              items: _categories.map((item) => DropdownMenuItem(
-                                initialValue: item.id,
+                              items: _categories.map((item) => DropdownMenuItem<String>(
+                                value: item.id,
                                 child: Text(_categoryName(item), overflow: TextOverflow.ellipsis),
                               )).toList(),
                               onChanged: (value) => setState(() => _categoryId = value),
@@ -304,7 +304,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              initialValue: _condition,
+                              value: _condition,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'حالة السلعة' : 'État',
                                 border: const OutlineInputBorder(),
@@ -325,14 +325,14 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              initialValue: _wilayaCode,
+                              value: _wilayaCode,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'الولاية' : 'Wilaya',
                                 border: const OutlineInputBorder(),
                               ),
-                              items: _wilayas.map((item) => DropdownMenuItem(
-                                initialValue: item.code,
+                              items: _wilayas.map((item) => DropdownMenuItem<String>(
+                                value: item.code,
                                 child: Text('${item.code} - ${_wilayaName(item)}', overflow: TextOverflow.ellipsis),
                               )).toList(),
                               onChanged: _onWilayaChanged,
@@ -342,14 +342,14 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              initialValue: _communeId,
+                              value: _communeId,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'البلدية' : 'Commune',
                                 border: const OutlineInputBorder(),
                               ),
-                              items: _communes.map((item) => DropdownMenuItem(
-                                initialValue: item.id,
+                              items: _communes.map((item) => DropdownMenuItem<String>(
+                                value: item.id,
                                 child: Text(_communeName(item), overflow: TextOverflow.ellipsis),
                               )).toList(),
                               onChanged: _wilayaCode == null || _communes.isEmpty
