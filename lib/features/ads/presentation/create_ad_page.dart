@@ -270,7 +270,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: _categoryId,
+                              initialValue: _categoryId,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'الفئة' : 'Catégorie',
@@ -304,7 +304,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: _condition,
+                              initialValue: _condition,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'حالة السلعة' : 'État',
                                 border: const OutlineInputBorder(),
@@ -325,7 +325,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: _wilayaCode,
+                              initialValue: _wilayaCode,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'الولاية' : 'Wilaya',
@@ -342,7 +342,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: _communeId,
+                              initialValue: _communeId,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'البلدية' : 'Commune',
