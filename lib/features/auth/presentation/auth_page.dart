@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/app_config.dart';
+
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
 
@@ -59,6 +61,16 @@ class _AuthPageState extends State<AuthPage> {
     setState(() => _isLoading = true);
 
     try {
+      if (!AppConfig.hasSupabaseConfiguration) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('خدمة الحسابات غير مهيأة بعد. أضف إعدادات Supabase أولاً.'),
+            ),
+          );
+        }
+        return;
+      }
       final auth = Supabase.instance.client.auth;
       if (_isSignUp) {
         final phone = _normalizeAlgerianPhone(_phoneController.text)!;
