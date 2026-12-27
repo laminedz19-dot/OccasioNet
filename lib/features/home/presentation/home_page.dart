@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../auth/presentation/auth_page.dart';
+import '../../ads/presentation/create_ad_page.dart';
 import '../../profile/presentation/profile_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -26,6 +27,18 @@ class HomePage extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => signedIn
             ? ProfilePage(locale: locale)
+            : const AuthPage(),
+      ),
+    );
+  }
+
+  void _openCreateAd(BuildContext context) {
+    final signedIn = AppConfig.hasSupabaseConfiguration &&
+        Supabase.instance.client.auth.currentUser != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => signedIn
+            ? CreateAdPage(locale: locale)
             : const AuthPage(),
       ),
     );
@@ -198,6 +211,7 @@ class HomePage extends StatelessWidget {
         bottomNavigationBar: NavigationBar(
           selectedIndex: 0,
           onDestinationSelected: (index) {
+            if (index == 2) _openCreateAd(context);
             if (index == 4) _openAccount(context);
           },
           destinations: [
