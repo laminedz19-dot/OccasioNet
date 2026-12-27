@@ -233,17 +233,29 @@ class _CreateAdPageState extends State<CreateAdPage> {
     setState(() => _saving = true);
     try {
       final price = double.parse(_price.text.trim().replaceAll(',', '.'));
-      _draftAdId ??= (await _client.from('ads').insert({
-        'owner_id': user.id,
-        'category_id': _categoryId,
-        'wilaya_code': _wilayaCode,
-        'commune_id': _communeId,
-        'title': _title.text.trim(),
-        'description': _description.text.trim(),
-        'price_dzd': price,
-        'condition': _condition,
-        'status': 'draft',
-      }).select('id').single())['id'] as String;
+      if (_draftAdId == null) {
+        _draftAdId = (await _client.from('ads').insert({
+          'owner_id': user.id,
+          'category_id': _categoryId,
+          'wilaya_code': _wilayaCode,
+          'commune_id': _communeId,
+          'title': _title.text.trim(),
+          'description': _description.text.trim(),
+          'price_dzd': price,
+          'condition': _condition,
+          'status': 'draft',
+        }).select('id').single())['id'] as String;
+      } else {
+        await _client.from('ads').update({
+          'category_id': _categoryId,
+          'wilaya_code': _wilayaCode,
+          'commune_id': _communeId,
+          'title': _title.text.trim(),
+          'description': _description.text.trim(),
+          'price_dzd': price,
+          'condition': _condition,
+        }).eq('id', _draftAdId!).eq('owner_id', user.id);
+      }
       await _uploadSelectedImages(adId: _draftAdId!, userId: user.id);
       if (!mounted) return;
       await showDialog<void>(
