@@ -229,26 +229,31 @@ class _ProfilePageState extends State<ProfilePage> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          TextField(
-                            controller: TextEditingController(text: user.email ?? ''),
-                            readOnly: true,
-                            decoration: InputDecoration(
-                              labelText: isArabic ? 'البريد الإلكتروني' : 'E-mail',
-                              prefixIcon: const Icon(Icons.email_outlined),
-                              border: const OutlineInputBorder(),
+                          Card(
+                            child: Column(
+                              children: [
+                                ListTile(
+                                  leading: const Icon(Icons.email_outlined),
+                                  title: Text(isArabic ? 'البريد الإلكتروني' : 'E-mail'),
+                                  subtitle: Text(user.email ?? '—'),
+                                ),
+                                const Divider(height: 1),
+                                ListTile(
+                                  leading: const Icon(Icons.phone_outlined),
+                                  title: Text(isArabic ? 'رقم الهاتف' : 'Téléphone'),
+                                  subtitle: Text(_phone ?? '—'),
+                                  trailing: const Icon(Icons.lock_outline, size: 18),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: TextEditingController(text: _phone ?? ''),
-                            readOnly: true,
-                            decoration: InputDecoration(
-                              labelText: isArabic ? 'رقم الهاتف' : 'Téléphone',
-                              prefixIcon: const Icon(Icons.phone_outlined),
-                              border: const OutlineInputBorder(),
-                              helperText: isArabic
-                                  ? 'لتغيير الرقم نحتاج إلى إضافة تحقق آمن من ملكيته.'
-                                  : 'La modification nécessitera une vérification du numéro.',
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              isArabic
+                                  ? 'رقم الهاتف للعرض حالياً؛ تغييره يتطلب التحقق من ملكيته.'
+                                  : 'Le numéro est en lecture seule jusqu’à la mise en place de sa vérification.',
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
                           const SizedBox(height: 22),
