@@ -204,3 +204,44 @@ create policy "payment_submissions_admin_delete"
 
 -- A payment approval alone does not publish an ad. Publication remains an
 -- explicit administrator action after checking the proof and listing content.
+
+
+-- Public listing images: downloads are public, while writes remain owner-scoped.
+-- The bucket is created by migration; this file is not applied to the hosted project.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'ad-images',
+  'ad-images',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do nothing;
+
+create policy "ad_images_storage_upload_own_draft"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'ad-images'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1
+      from public.ads a
+      where a.id::text = (storage.foldername(name))[2]
+        and a.owner_id = (select auth.uid())
+        and a.status in ('draft', 'rejected')
+    )
+  );
+
+create policy "ad_images_storage_delete_own_draft"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'ad-images'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1
+      from public.ads a
+      where a.id::text = (storage.foldername(name))[2]
+        and a.owner_id = (select auth.uid())
+        and a.status in ('draft', 'rejected')
+    )
+  );
