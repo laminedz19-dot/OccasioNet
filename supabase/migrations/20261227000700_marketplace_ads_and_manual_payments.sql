@@ -1,6 +1,9 @@
 -- Marketplace listings and manual CCP / BaridiMob payment review.
 -- This migration is committed for review only; it is not applied to the hosted project.
 
+alter table public.communes
+  add constraint communes_id_wilaya_code_unique unique (id, wilaya_code);
+
 create table if not exists public.ads (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
@@ -40,7 +43,7 @@ create table if not exists public.ad_images (
   id uuid primary key default gen_random_uuid(),
   ad_id uuid not null references public.ads(id) on delete cascade,
   owner_id uuid not null references auth.users(id) on delete cascade,
-  storage_path text not null unique,
+  storage_path text not null unique check (storage_path like owner_id::text || '/%'),
   sort_order smallint not null default 0 check (sort_order between 0 and 9),
   created_at timestamptz not null default now(),
   unique (ad_id, sort_order)
@@ -53,7 +56,7 @@ create table if not exists public.ad_payment_submissions (
   payment_method text not null check (payment_method in ('ccp','baridimob')),
   amount_dzd numeric(14,2) not null check (amount_dzd > 0),
   transaction_reference text,
-  proof_storage_path text not null unique,
+  proof_storage_path text not null unique check (proof_storage_path like user_id::text || '/%'),
   status text not null default 'pending'
     check (status in ('pending','approved','rejected')),
   admin_note text,
@@ -139,8 +142,22 @@ create policy "ad_images_owner_add_to_own_ad"
 
 create policy "ad_images_owner_manage_own"
   on public.ad_images for update to authenticated
-  using (owner_id = (select auth.uid()))
-  with check (owner_id = (select auth.uid()));
+  using (
+    owner_id = (select auth.uid())
+    and exists (
+      select 1 from public.ads a
+      where a.id = ad_images.ad_id and a.owner_id = (select auth.uid())
+    )
+  )
+  with check (
+    owner_id = (select auth.uid())
+    and exists (
+      select 1 from public.ads a
+      where a.id = ad_images.ad_id
+        and a.owner_id = (select auth.uid())
+        and a.status in ('draft','rejected')
+    )
+  );
 
 create policy "ad_images_owner_delete_own"
   on public.ad_images for delete to authenticated
