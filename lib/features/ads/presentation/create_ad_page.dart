@@ -1,0 +1,395 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/config/app_config.dart';
+import '../../categories/data/category_repository.dart';
+import '../../categories/domain/category.dart';
+import '../../locations/data/location_repository.dart';
+import '../../locations/domain/wilaya.dart';
+
+class CreateAdPage extends StatefulWidget {
+  const CreateAdPage({required this.locale, super.key});
+
+  final Locale locale;
+
+  @override
+  State<CreateAdPage> createState() => _CreateAdPageState();
+}
+
+class _CreateAdPageState extends State<CreateAdPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _price = TextEditingController();
+
+  List<MarketplaceCategory> _categories = [];
+  List<Wilaya> _wilayas = [];
+  List<Commune> _communes = [];
+  String? _categoryId;
+  String? _wilayaCode;
+  String? _communeId;
+  String _condition = 'good';
+  bool _loading = true;
+  bool _saving = false;
+  String? _loadError;
+
+  bool get isArabic => widget.locale.languageCode == 'ar';
+  SupabaseClient get _client => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOptions();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadOptions() async {
+    if (!AppConfig.hasSupabaseConfiguration) {
+      setState(() {
+        _loading = false;
+        _loadError = isArabic
+            ? 'الخدمة غير مهيأة حالياً. حاول لاحقاً.'
+            : 'Le service n’est pas encore configuré.';
+      });
+      return;
+    }
+    try {
+      final results = await Future.wait([
+        CategoryRepository(_client).getActiveCategories(),
+        LocationRepository(_client).getWilayas(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _categories = results[0] as List<MarketplaceCategory>;
+        _wilayas = results[1] as List<Wilaya>;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = isArabic
+            ? 'تعذر تحميل الفئات والولايات. تحقق من الاتصال وإعداد قاعدة البيانات.'
+            : 'Impossible de charger les catégories et les wilayas.';
+      });
+    }
+  }
+
+  Future<void> _onWilayaChanged(String? code) async {
+    setState(() {
+      _wilayaCode = code;
+      _communeId = null;
+      _communes = [];
+    });
+    if (code == null) return;
+    try {
+      final rows = await LocationRepository(_client).getCommunes(code);
+      if (!mounted || _wilayaCode != code) return;
+      setState(() => _communes = rows);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(isArabic
+          ? 'تعذر تحميل البلديات لهذه الولاية.'
+          : 'Impossible de charger les communes.');
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _saveDraft() async {
+    if (!_formKey.currentState!.validate()) return;
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      _showMessage(isArabic
+          ? 'سجّل الدخول أولاً لإضافة إعلان.'
+          : 'Connectez-vous pour publier une annonce.');
+      return;
+    }
+    if (_categoryId == null || _wilayaCode == null || _communeId == null) {
+      _showMessage(isArabic
+          ? 'يرجى اختيار الفئة والولاية والبلدية.'
+          : 'Choisissez une catégorie, une wilaya et une commune.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final price = double.parse(_price.text.trim().replaceAll(',', '.'));
+      await _client.from('ads').insert({
+        'owner_id': user.id,
+        'category_id': _categoryId,
+        'wilaya_code': _wilayaCode,
+        'commune_id': _communeId,
+        'title': _title.text.trim(),
+        'description': _description.text.trim(),
+        'price_dzd': price,
+        'condition': _condition,
+        'status': 'draft',
+      });
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.check_circle_outline),
+          title: Text(isArabic ? 'تم حفظ المسودة' : 'Brouillon enregistré'),
+          content: Text(isArabic
+              ? 'حُفظ إعلانك كمسودة. لم يُنشر بعد. المرحلة التالية هي إضافة الصور ثم اختيار CCP أو بريدي موب وإرسال وصل الدفع للمراجعة.'
+              : 'Votre annonce est enregistrée comme brouillon, elle n’est pas publiée. Ajoutez ensuite les photos et soumettez le paiement CCP ou BaridiMob pour vérification.'),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(isArabic ? 'حسناً' : 'OK'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } on FormatException {
+      _showMessage(isArabic ? 'أدخل سعراً صحيحاً.' : 'Saisissez un prix valide.');
+    } on PostgrestException catch (error) {
+      _showMessage(isArabic
+          ? 'تعذر حفظ الإعلان: ${error.message}'
+          : 'Enregistrement impossible : ${error.message}');
+    } catch (_) {
+      _showMessage(isArabic
+          ? 'حدث خطأ أثناء حفظ الإعلان. حاول مجدداً.'
+          : 'Une erreur est survenue. Réessayez.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _categoryName(MarketplaceCategory item) =>
+      isArabic ? item.nameAr : (item.nameFr ?? item.nameAr);
+  String _wilayaName(Wilaya item) =>
+      isArabic ? item.nameAr : (item.nameFr ?? item.nameAr);
+  String _communeName(Commune item) =>
+      isArabic ? item.nameAr : (item.nameFr ?? item.nameAr);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Directionality(
+      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isArabic ? 'إضافة إعلان' : 'Nouvelle annonce'),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _loadError != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 42),
+                          const SizedBox(height: 12),
+                          Text(_loadError!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _loading = true;
+                                _loadError = null;
+                              });
+                              _loadOptions();
+                            },
+                            child: Text(isArabic ? 'إعادة المحاولة' : 'Réessayer'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _categories.isEmpty || _wilayas.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            isArabic
+                                ? 'لا توجد فئات أو ولايات متاحة حالياً. يجب تهيئة بيانات التطبيق أولاً.'
+                                : 'Aucune catégorie ou wilaya disponible. Les données doivent être initialisées.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : Form(
+                        key: _formKey,
+                        child: ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: [
+                            Text(
+                              isArabic ? 'معلومات الإعلان' : 'Détails de l’annonce',
+                              style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _title,
+                              maxLength: 100,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'عنوان الإعلان' : 'Titre',
+                                hintText: isArabic ? 'مثال: هاتف بحالة جيدة' : 'Ex. : téléphone en bon état',
+                                border: const OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.title),
+                              ),
+                              validator: (value) {
+                                final v = value?.trim() ?? '';
+                                if (v.length < 5) return isArabic ? 'العنوان قصير جداً.' : 'Titre trop court.';
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _description,
+                              minLines: 4,
+                              maxLines: 7,
+                              maxLength: 5000,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'وصف السلعة' : 'Description',
+                                alignLabelWithHint: true,
+                                border: const OutlineInputBorder(),
+                              ),
+                              validator: (value) {
+                                if ((value?.trim().length ?? 0) < 10) {
+                                  return isArabic ? 'أضف وصفاً أوضح (10 أحرف على الأقل).' : 'Ajoutez une description (10 caractères minimum).';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              value: _categoryId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'الفئة' : 'Catégorie',
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: _categories.map((item) => DropdownMenuItem(
+                                value: item.id,
+                                child: Text(_categoryName(item), overflow: TextOverflow.ellipsis),
+                              )).toList(),
+                              onChanged: (value) => setState(() => _categoryId = value),
+                              validator: (value) => value == null
+                                  ? (isArabic ? 'اختر الفئة.' : 'Choisissez une catégorie.')
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _price,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'السعر بالدينار الجزائري' : 'Prix en DZD',
+                                suffixText: 'DA',
+                                border: const OutlineInputBorder(),
+                              ),
+                              validator: (value) {
+                                final number = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+                                if (number == null || !number.isFinite || number < 0) {
+                                  return isArabic ? 'أدخل سعراً صحيحاً.' : 'Prix invalide.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              value: _condition,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'حالة السلعة' : 'État',
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: [
+                                DropdownMenuItem(value: 'new', child: Text(isArabic ? 'جديد' : 'Neuf')),
+                                DropdownMenuItem(value: 'like_new', child: Text(isArabic ? 'شبه جديد' : 'Comme neuf')),
+                                DropdownMenuItem(value: 'good', child: Text(isArabic ? 'جيد' : 'Bon état')),
+                                DropdownMenuItem(value: 'fair', child: Text(isArabic ? 'مقبول' : 'État correct')),
+                                DropdownMenuItem(value: 'for_parts', child: Text(isArabic ? 'للإصلاح / قطع غيار' : 'À réparer / pièces')),
+                              ],
+                              onChanged: (value) => setState(() => _condition = value ?? 'good'),
+                            ),
+                            const SizedBox(height: 22),
+                            Text(
+                              isArabic ? 'الموقع' : 'Localisation',
+                              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              value: _wilayaCode,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'الولاية' : 'Wilaya',
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: _wilayas.map((item) => DropdownMenuItem(
+                                value: item.code,
+                                child: Text('${item.code} - ${_wilayaName(item)}', overflow: TextOverflow.ellipsis),
+                              )).toList(),
+                              onChanged: _onWilayaChanged,
+                              validator: (value) => value == null
+                                  ? (isArabic ? 'اختر الولاية.' : 'Choisissez une wilaya.')
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              value: _communeId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'البلدية' : 'Commune',
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: _communes.map((item) => DropdownMenuItem(
+                                value: item.id,
+                                child: Text(_communeName(item), overflow: TextOverflow.ellipsis),
+                              )).toList(),
+                              onChanged: _wilayaCode == null || _communes.isEmpty
+                                  ? null
+                                  : (value) => setState(() => _communeId = value),
+                              validator: (value) => value == null
+                                  ? (isArabic ? 'اختر البلدية.' : 'Choisissez une commune.')
+                                  : null,
+                            ),
+                            const SizedBox(height: 22),
+                            Card(
+                              color: t.colorScheme.surfaceContainerHighest,
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Icons.info_outline),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(isArabic
+                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى ترفع الصور ووصل الدفع وتتم مراجعة الإدارة والموافقة.'
+                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après ajout des photos, vérification du paiement et validation administrative.'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            FilledButton.icon(
+                              onPressed: _saving ? null : _saveDraft,
+                              icon: _saving
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.save_outlined),
+                              label: Text(isArabic ? 'حفظ كمسودة' : 'Enregistrer le brouillon'),
+                            ),
+                          ],
+                        ),
+                      ),
+      ),
+    );
+  }
+}
