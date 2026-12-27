@@ -139,7 +139,6 @@ class _CreateAdPageState extends State<CreateAdPage> {
         final bytes = await file.readAsBytes();
         if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) continue;
         additions.add(_SelectedAdImage(
-          file: file,
           bytes: bytes,
           extension: extension == 'jpeg' ? 'jpg' : extension,
           contentType: contentType,
@@ -267,9 +266,13 @@ class _CreateAdPageState extends State<CreateAdPage> {
     } on FormatException {
       _showMessage(isArabic ? 'أدخل سعراً صحيحاً.' : 'Saisissez un prix valide.');
     } on PostgrestException catch (error) {
-      _showMessage(isArabic
-          ? 'تعذر حفظ الإعلان: ${error.message}'
-          : 'Enregistrement impossible : ${error.message}');
+      _showMessage(_draftAdId == null
+          ? (isArabic
+              ? 'تعذر حفظ الإعلان: ${error.message}'
+              : 'Enregistrement impossible : ${error.message}')
+          : (isArabic
+              ? 'الإعلان محفوظ كمسودة، لكن تعذر تسجيل الصور: ${error.message}. أعد المحاولة.'
+              : 'Le brouillon est conservé, mais les photos n’ont pas été enregistrées : ${error.message}. Réessayez.'));
     } catch (_) {
       _showMessage(isArabic
           ? 'تعذر رفع الصور. بقي الإعلان محفوظاً كمسودة؛ أعد المحاولة لإكمال رفع الصور.'
@@ -560,13 +563,11 @@ class _CreateAdPageState extends State<CreateAdPage> {
 
 class _SelectedAdImage {
   const _SelectedAdImage({
-    required this.file,
     required this.bytes,
     required this.extension,
     required this.contentType,
   });
 
-  final XFile file;
   final Uint8List bytes;
   final String extension;
   final String contentType;
