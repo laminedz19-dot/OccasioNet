@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
@@ -25,6 +28,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
   List<MarketplaceCategory> _categories = [];
   List<Wilaya> _wilayas = [];
   List<Commune> _communes = [];
+  final List<_SelectedAdImage> _selectedImages = [];
+  String? _draftAdId;
   String? _categoryId;
   String? _wilayaCode;
   String? _communeId;
@@ -107,8 +112,111 @@ class _CreateAdPageState extends State<CreateAdPage> {
     );
   }
 
+  Future<void> _pickImages() async {
+    if (_selectedImages.length >= 10) {
+      _showMessage(isArabic ? 'يمكن إضافة 10 صور كحد أقصى.' : 'Vous pouvez ajouter 10 photos maximum.');
+      return;
+    }
+    try {
+      final files = await ImagePicker().pickMultiImage(
+        limit: 10 - _selectedImages.length,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (files.isEmpty || !mounted) return;
+      final additions = <_SelectedAdImage>[];
+      for (final file in files) {
+        final name = file.name.toLowerCase();
+        final extension = name.contains('.') ? name.split('.').last : '';
+        final contentType = switch (extension) {
+          'jpg' || 'jpeg' => 'image/jpeg',
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          _ => null,
+        };
+        if (contentType == null) continue;
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) continue;
+        additions.add(_SelectedAdImage(
+          file: file,
+          bytes: bytes,
+          extension: extension == 'jpeg' ? 'jpg' : extension,
+          contentType: contentType,
+        ));
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedImages.addAll(additions.take(10 - _selectedImages.length));
+      });
+      if (additions.isEmpty) {
+        _showMessage(isArabic
+            ? 'لم تُضف أي صورة. الصيغ المقبولة JPG وPNG وWEBP، وحجم الصورة 5 ميغابايت كحد أقصى.'
+            : 'Aucune image ajoutée. Formats JPG, PNG ou WEBP, 5 Mo maximum par image.');
+      } else if (additions.length < files.length) {
+        _showMessage(isArabic
+            ? 'تم تجاهل بعض الصور غير المدعومة أو التي تتجاوز 5 ميغابايت.'
+            : 'Certaines images non prises en charge ou dépassant 5 Mo ont été ignorées.');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage(isArabic ? 'تعذر اختيار الصور.' : 'Impossible de sélectionner les images.');
+      }
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() => _selectedImages.removeAt(index));
+  }
+
+  Future<void> _uploadSelectedImages({
+    required String adId,
+    required String userId,
+  }) async {
+    if (_selectedImages.isEmpty) return;
+    final storage = _client.storage.from('ad-images');
+    final uploadedPaths = <String>[];
+    final metadata = <Map<String, dynamic>>[];
+    try {
+      for (var i = 0; i < _selectedImages.length; i++) {
+        final image = _selectedImages[i];
+        final path = '$userId/$adId/${DateTime.now().microsecondsSinceEpoch}_$i.${image.extension}';
+        await storage.uploadBinary(
+          path,
+          image.bytes,
+          fileOptions: FileOptions(
+            contentType: image.contentType,
+            cacheControl: '3600',
+            upsert: false,
+          ),
+        );
+        uploadedPaths.add(path);
+        metadata.add({
+          'ad_id': adId,
+          'owner_id': userId,
+          'storage_path': path,
+          'sort_order': i,
+        });
+      }
+      await _client.from('ad_images').insert(metadata);
+    } catch (_) {
+      if (uploadedPaths.isNotEmpty) {
+        try {
+          await storage.remove(uploadedPaths);
+        } catch (_) {
+          // Keep the original upload/database error for the user.
+        }
+      }
+      rethrow;
+    }
+  }
+
   Future<void> _saveDraft() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedImages.isEmpty) {
+      _showMessage(isArabic ? 'أضف صورة واحدة على الأقل للإعلان.' : 'Ajoutez au moins une photo à l’annonce.');
+      return;
+    }
     final user = _client.auth.currentUser;
     if (user == null) {
       _showMessage(isArabic
@@ -126,7 +234,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
     setState(() => _saving = true);
     try {
       final price = double.parse(_price.text.trim().replaceAll(',', '.'));
-      await _client.from('ads').insert({
+      _draftAdId ??= (await _client.from('ads').insert({
         'owner_id': user.id,
         'category_id': _categoryId,
         'wilaya_code': _wilayaCode,
@@ -136,7 +244,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
         'price_dzd': price,
         'condition': _condition,
         'status': 'draft',
-      });
+      }).select('id').single())['id'] as String;
+      await _uploadSelectedImages(adId: _draftAdId!, userId: user.id);
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -144,8 +253,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
           icon: const Icon(Icons.check_circle_outline),
           title: Text(isArabic ? 'تم حفظ المسودة' : 'Brouillon enregistré'),
           content: Text(isArabic
-              ? 'حُفظ إعلانك كمسودة. لم يُنشر بعد. المرحلة التالية هي إضافة الصور ثم اختيار CCP أو بريدي موب وإرسال وصل الدفع للمراجعة.'
-              : 'Votre annonce est enregistrée comme brouillon, elle n’est pas publiée. Ajoutez ensuite les photos et soumettez le paiement CCP ou BaridiMob pour vérification.'),
+              ? 'حُفظ إعلانك كمسودة مع الصور. لم يُنشر بعد؛ يمكنك متابعة إجراءات الدفع بعد ذلك.'
+              : 'Votre annonce et ses photos sont enregistrées comme brouillon. Elle n’est pas publiée ; vous pourrez ensuite soumettre le paiement CCP ou BaridiMob.'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -163,8 +272,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
           : 'Enregistrement impossible : ${error.message}');
     } catch (_) {
       _showMessage(isArabic
-          ? 'حدث خطأ أثناء حفظ الإعلان. حاول مجدداً.'
-          : 'Une erreur est survenue. Réessayez.');
+          ? 'تعذر رفع الصور. بقي الإعلان محفوظاً كمسودة؛ أعد المحاولة لإكمال رفع الصور.'
+          : 'Échec du téléversement des photos. Le brouillon est conservé ; réessayez pour terminer l’envoi.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -320,6 +429,61 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 22),
                             Text(
+                              isArabic ? 'صور الإعلان' : 'Photos de l’annonce',
+                              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              isArabic
+                                  ? 'أضف من 1 إلى 10 صور واضحة (JPG أو PNG أو WEBP، 5 ميغابايت للصورة كحد أقصى).'
+                                  : 'Ajoutez 1 à 10 photos (JPG, PNG ou WEBP, 5 Mo maximum par photo).',
+                              style: t.textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _saving || _selectedImages.length >= 10 ? null : _pickImages,
+                              icon: const Icon(Icons.add_photo_alternate_outlined),
+                              label: Text(isArabic ? 'اختيار الصور' : 'Choisir des photos'),
+                            ),
+                            if (_selectedImages.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: _selectedImages.length,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                ),
+                                itemBuilder: (context, index) => ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.memory(_selectedImages[index].bytes, fit: BoxFit.cover),
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: Material(
+                                          color: Colors.black54,
+                                          shape: const CircleBorder(),
+                                          child: IconButton(
+                                            visualDensity: VisualDensity.compact,
+                                            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: _saving ? null : () => _removeImage(index),
+                                            icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 22),
+                            Text(
                               isArabic ? 'الموقع' : 'Localisation',
                               style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                             ),
@@ -392,4 +556,18 @@ class _CreateAdPageState extends State<CreateAdPage> {
       ),
     );
   }
+}
+
+class _SelectedAdImage {
+  const _SelectedAdImage({
+    required this.file,
+    required this.bytes,
+    required this.extension,
+    required this.contentType,
+  });
+
+  final XFile file;
+  final Uint8List bytes;
+  final String extension;
+  final String contentType;
 }
