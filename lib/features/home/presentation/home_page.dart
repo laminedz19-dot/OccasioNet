@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../auth/presentation/auth_page.dart';
+import '../../profile/presentation/profile_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -16,6 +19,18 @@ class HomePage extends StatelessWidget {
 
   bool get isArabic => locale.languageCode == 'ar';
 
+  void _openAccount(BuildContext context) {
+    final signedIn = AppConfig.hasSupabaseConfiguration &&
+        Supabase.instance.client.auth.currentUser != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => signedIn
+            ? ProfilePage(locale: locale)
+            : const AuthPage(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -29,6 +44,8 @@ class HomePage extends StatelessWidget {
       Icons.sports_esports_outlined, Icons.menu_book_outlined,
       Icons.sports_soccer_outlined, Icons.category_outlined,
     ];
+    final signedIn = AppConfig.hasSupabaseConfiguration &&
+        Supabase.instance.client.auth.currentUser != null;
 
     return Directionality(
       textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -37,11 +54,11 @@ class HomePage extends StatelessWidget {
           title: const Text('OccasioNet', style: TextStyle(fontWeight: FontWeight.w800)),
           actions: [
             IconButton(
-              tooltip: isArabic ? 'تسجيل الدخول أو إنشاء حساب' : 'Connexion / Inscription',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AuthPage()),
-              ),
-              icon: const Icon(Icons.person_outline),
+              tooltip: signedIn
+                  ? (isArabic ? 'حسابي' : 'Mon compte')
+                  : (isArabic ? 'تسجيل الدخول أو إنشاء حساب' : 'Connexion / Inscription'),
+              onPressed: () => _openAccount(context),
+              icon: Icon(signedIn ? Icons.account_circle_outlined : Icons.person_outline),
             ),
             IconButton(
               tooltip: isArabic ? 'تغيير اللغة' : 'Changer la langue',
@@ -180,6 +197,9 @@ class HomePage extends StatelessWidget {
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: 0,
+          onDestinationSelected: (index) {
+            if (index == 4) _openAccount(context);
+          },
           destinations: [
             NavigationDestination(icon: const Icon(Icons.home_outlined), label: isArabic ? 'الرئيسية' : 'Accueil'),
             NavigationDestination(icon: const Icon(Icons.favorite_border), label: isArabic ? 'المفضلة' : 'Favoris'),
