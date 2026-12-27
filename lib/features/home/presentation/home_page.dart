@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../auth/presentation/auth_page.dart';
+
 class HomePage extends StatelessWidget {
   const HomePage({
     required this.locale,
@@ -34,6 +36,13 @@ class HomePage extends StatelessWidget {
         appBar: AppBar(
           title: const Text('OccasioNet', style: TextStyle(fontWeight: FontWeight.w800)),
           actions: [
+            IconButton(
+              tooltip: isArabic ? 'تسجيل الدخول أو إنشاء حساب' : 'Connexion / Inscription',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AuthPage()),
+              ),
+              icon: const Icon(Icons.person_outline),
+            ),
             IconButton(
               tooltip: isArabic ? 'تغيير اللغة' : 'Changer la langue',
               onPressed: onToggleLocale,
