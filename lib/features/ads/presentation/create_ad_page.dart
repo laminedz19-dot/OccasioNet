@@ -421,7 +421,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             const SizedBox(height: 12),
                             TextFormField(
                               controller: _price,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              keyboardType: TextInputType.number,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'السعر بالدينار الجزائري' : 'Prix en DZD',
                                 suffixText: 'DA',
@@ -447,7 +447,6 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                 DropdownMenuItem(value: 'like_new', child: Text(isArabic ? 'شبه جديد' : 'Comme neuf')),
                                 DropdownMenuItem(value: 'good', child: Text(isArabic ? 'جيد' : 'Bon état')),
                                 DropdownMenuItem(value: 'fair', child: Text(isArabic ? 'مقبول' : 'État correct')),
-                                DropdownMenuItem(value: 'for_parts', child: Text(isArabic ? 'للإصلاح / قطع غيار' : 'À réparer / pièces')),
                               ],
                               onChanged: (value) => setState(() => _condition = value ?? 'good'),
                             ),
