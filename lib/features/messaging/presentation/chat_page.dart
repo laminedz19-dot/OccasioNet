@@ -141,7 +141,9 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _writeSellerReview() async {
     if (!_canReview || _reviewed || _reviewBusy ||
-        _reviewListingId == null || _reviewSellerId == null) return;
+        _reviewListingId == null || _reviewSellerId == null) {
+      return;
+    }
     final controller = TextEditingController();
     var rating = 5;
     final result = await showDialog<Map<String, dynamic>>(
