@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/presentation/auth_page.dart';
 import '../../favorites/data/favorites_repository.dart';
+import '../../messaging/data/messaging_repository.dart';
+import '../../messaging/presentation/chat_page.dart';
 
 class AdDetailsPage extends StatefulWidget {
   const AdDetailsPage({required this.adId, required this.locale, super.key});
@@ -27,11 +29,54 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
 
   Future<Map<String, dynamic>?> _loadAd() async {
     final row = await Supabase.instance.client.from('listings').select(
-      'id,title,description,price_dzd,price,condition,created_at,image_urls,'
+      'id,title,description,price_dzd,price,condition,created_at,image_urls,seller_id,category_id,'
       'categories(name_ar,name_fr),wilayas(name_ar,name_latin),'
       'communes(name_ar,name_latin)',
     ).eq('id', widget.adId).eq('status', 'published').maybeSingle();
     return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  Future<void> _messageSeller(Map<String, dynamic> ad) async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentUser == null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AuthPage()),
+      );
+      if (!mounted || client.auth.currentUser == null) return;
+    }
+    final sellerId = ad['seller_id']?.toString();
+    if (sellerId == null || sellerId.isEmpty) return;
+    if (sellerId == client.auth.currentUser?.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'هذا إعلانك؛ لا يمكنك مراسلة نفسك.'
+            : 'Vous ne pouvez pas vous envoyer un message.')),
+      );
+      return;
+    }
+    try {
+      final conversationId = await MessagingRepository(client).getOrCreateConversation(
+        listingId: widget.adId,
+        sellerId: sellerId,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatPage(
+            conversationId: conversationId,
+            listingTitle: ad['title']?.toString() ?? (isArabic ? 'إعلان' : 'Annonce'),
+            locale: widget.locale,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر فتح المحادثة. قد يكون الإعلان غير متاح.'
+            : 'Impossible d’ouvrir la conversation. L’annonce est peut-être indisponible.')),
+      );
+    }
   }
 
   Future<void> _loadFavoriteState() async {
@@ -181,6 +226,13 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
           leading: const Icon(Icons.location_on_outlined),
           title: Text([commune, wilaya].where((part) => part.isNotEmpty).join('، ')),
         )),
+        const SizedBox(height: 12),
+        if (ad['seller_id']?.toString() != Supabase.instance.client.auth.currentUser?.id)
+          FilledButton.icon(
+            onPressed: () => _messageSeller(ad),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: Text(isArabic ? 'مراسلة البائع' : 'Contacter le vendeur'),
+          ),
         const SizedBox(height: 12),
         Card(
           color: theme.colorScheme.surfaceContainerHighest,
