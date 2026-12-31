@@ -15,6 +15,7 @@ class MyListingsPage extends StatefulWidget {
 class _MyListingsPageState extends State<MyListingsPage> {
   late Future<List<Map<String, dynamic>>> _listings;
   bool _deleting = false;
+  String _selectedStatus = 'all';
 
   bool get isArabic => widget.locale.languageCode == 'ar';
 
@@ -336,13 +337,69 @@ class _MyListingsPageState extends State<MyListingsPage> {
                 ),
               );
             }
+            final filteredListings = _selectedStatus == 'all'
+                ? listings
+                : listings
+                    .where((item) =>
+                        item['status']?.toString() == _selectedStatus)
+                    .toList();
+            final filters = <String, String>{
+              'all': isArabic ? 'الكل' : 'Toutes',
+              'draft': isArabic ? 'مسودات' : 'Brouillons',
+              'published': isArabic ? 'منشورة' : 'Publiées',
+              'rejected': isArabic ? 'مرفوضة' : 'Refusées',
+              'sold': isArabic ? 'مباعة' : 'Vendues',
+              'paused': isArabic ? 'متوقفة' : 'En pause',
+            };
             return RefreshIndicator(
               onRefresh: _refresh,
-              child: ListView.separated(
+              child: ListView(
                 padding: const EdgeInsets.all(16),
-                itemCount: listings.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) => _listingCard(listings[index]),
+                children: [
+                  Text(
+                    isArabic
+                        ? 'إجمالي إعلاناتك: ${listings.length}'
+                        : 'Total : ${listings.length} annonces',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: filters.entries.map((entry) {
+                        final count = entry.key == 'all'
+                            ? listings.length
+                            : listings
+                                .where((item) =>
+                                    item['status']?.toString() == entry.key)
+                                .length;
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: FilterChip(
+                            label: Text('${entry.value} ($count)'),
+                            selected: _selectedStatus == entry.key,
+                            onSelected: (_) =>
+                                setState(() => _selectedStatus = entry.key),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (filteredListings.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: Text(
+                          isArabic
+                              ? 'لا توجد إعلانات بهذه الحالة.'
+                              : 'Aucune annonce dans cette catégorie.',
+                        ),
+                      ),
+                    )
+                  else
+                    ...filteredListings.map(_listingCard),
+                ],
               ),
             );
           },
