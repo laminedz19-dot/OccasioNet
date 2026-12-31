@@ -10,6 +10,8 @@ import '../../messaging/presentation/messaging_page.dart';
 import '../../categories/data/category_repository.dart';
 import '../../categories/domain/category.dart';
 import '../../profile/presentation/profile_page.dart';
+import '../../locations/data/location_repository.dart';
+import '../../locations/domain/wilaya.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -30,6 +32,11 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late Future<List<MarketplaceCategory>> _categories;
   late Future<List<Map<String, dynamic>>> _ads;
+  late Future<List<Wilaya>> _wilayas;
+  String? _selectedWilayaCode;
+  String? _selectedCommuneId;
+  List<Commune> _communes = const [];
+  bool _loadingCommunes = false;
   final TextEditingController _searchController = TextEditingController();
   String? _selectedCategoryId;
   String? _selectedCondition;
@@ -54,10 +61,12 @@ class _HomePageState extends State<HomePage> {
     if (!_configured) {
       _categories = Future.value(const []);
       _ads = Future.value(const []);
+      _wilayas = Future.value(const []);
       return;
     }
     final client = Supabase.instance.client;
     _categories = CategoryRepository(client).getActiveCategories();
+    _wilayas = LocationRepository(client).getWilayas();
     _ads = _loadAds(client);
   }
 
@@ -65,7 +74,7 @@ class _HomePageState extends State<HomePage> {
     final rows = await client
         .from('listings')
         .select(
-          'id,category_id,title,description,price_dzd,price,condition,created_at,'
+          'id,category_id,wilaya_code,commune_id,title,description,price_dzd,price,condition,created_at,'
           'image_urls,categories(name_ar,name_fr)',
         )
         .eq('status', 'published')
@@ -77,7 +86,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refresh() async {
     setState(_reload);
     try {
-      await Future.wait([_categories, _ads]);
+      await Future.wait([_categories, _ads, _wilayas]);
     } catch (_) {
       // The FutureBuilders below render a localized retry state.
     }
@@ -131,6 +140,27 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _onWilayaChanged(String? code) async {
+    setState(() {
+      _selectedWilayaCode = code;
+      _selectedCommuneId = null;
+      _communes = const [];
+      _loadingCommunes = code != null;
+    });
+    if (code == null || !_configured) return;
+    try {
+      final rows = await LocationRepository(Supabase.instance.client).getCommunes(code);
+      if (!mounted || _selectedWilayaCode != code) return;
+      setState(() {
+        _communes = rows;
+        _loadingCommunes = false;
+      });
+    } catch (_) {
+      if (!mounted || _selectedWilayaCode != code) return;
+      setState(() => _loadingCommunes = false);
+    }
+  }
+
   List<Map<String, dynamic>> _visibleAds(
     List<Map<String, dynamic>> ads,
   ) {
@@ -140,6 +170,10 @@ class _HomePageState extends State<HomePage> {
           (ad['category_id']?.toString() == _selectedCategoryId);
       final conditionMatches = _selectedCondition == null ||
           ad['condition']?.toString() == _selectedCondition;
+      final wilayaMatches = _selectedWilayaCode == null ||
+          ad['wilaya_code']?.toString().padLeft(2, '0') == _selectedWilayaCode;
+      final communeMatches = _selectedCommuneId == null ||
+          ad['commune_id']?.toString() == _selectedCommuneId;
       final title = (ad['title'] ?? '').toString().toLowerCase();
       final description = (ad['description'] ?? '').toString().toLowerCase();
       final category = _adCategoryName(ad).toLowerCase();
@@ -147,7 +181,7 @@ class _HomePageState extends State<HomePage> {
           title.contains(query) ||
           description.contains(query) ||
           category.contains(query);
-      return categoryMatches && conditionMatches && searchMatches;
+      return categoryMatches && conditionMatches && wilayaMatches && communeMatches && searchMatches;
     }).toList();
 
     num priceOf(Map<String, dynamic> ad) =>
@@ -453,6 +487,72 @@ class _HomePageState extends State<HomePage> {
                           },
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      FutureBuilder<List<Wilaya>>(
+                        future: _wilayas,
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData || snapshot.hasError) {
+                            return const SizedBox.shrink();
+                          }
+                          final wilayas = snapshot.data!;
+                          return DropdownButtonFormField<String>(
+                            initialValue: _selectedWilayaCode,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: isArabic ? 'تصفية حسب الولاية' : 'Filtrer par wilaya',
+                              prefixIcon: const Icon(Icons.location_on_outlined),
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            items: [
+                              DropdownMenuItem<String>(
+                                value: null,
+                                child: Text(isArabic ? 'كل الولايات' : 'Toutes les wilayas'),
+                              ),
+                              ...wilayas.map((wilaya) => DropdownMenuItem<String>(
+                                value: wilaya.code,
+                                child: Text(
+                                  '${wilaya.code} - ${isArabic ? wilaya.nameAr : (wilaya.nameFr ?? wilaya.nameAr)}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              )),
+                            ],
+                            onChanged: _onWilayaChanged,
+                          );
+                        },
+                      ),
+                      if (_selectedWilayaCode != null) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedCommuneId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: isArabic ? 'تصفية حسب البلدية' : 'Filtrer par commune',
+                            prefixIcon: const Icon(Icons.location_city_outlined),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: [
+                            DropdownMenuItem<String>(
+                              value: null,
+                              child: Text(isArabic ? 'كل بلديات الولاية' : 'Toutes les communes'),
+                            ),
+                            ..._communes.map((commune) => DropdownMenuItem<String>(
+                              value: commune.id,
+                              child: Text(
+                                isArabic ? commune.nameAr : (commune.nameFr ?? commune.nameAr),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                          ],
+                          onChanged: _loadingCommunes ? null : (value) => setState(() => _selectedCommuneId = value),
+                        ),
+                        if (_loadingCommunes)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: LinearProgressIndicator(),
+                          ),
+                      ],
                       const SizedBox(height: 16),
                       Text(
                         isArabic ? 'تصفية حسب الحالة' : 'Filtrer par état',
