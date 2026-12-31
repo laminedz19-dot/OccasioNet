@@ -11,9 +11,10 @@ import '../../locations/data/location_repository.dart';
 import '../../locations/domain/wilaya.dart';
 
 class CreateAdPage extends StatefulWidget {
-  const CreateAdPage({required this.locale, super.key});
+  const CreateAdPage({required this.locale, this.draftId, super.key});
 
   final Locale locale;
+  final String? draftId;
 
   @override
   State<CreateAdPage> createState() => _CreateAdPageState();
@@ -29,6 +30,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
   List<Wilaya> _wilayas = [];
   List<Commune> _communes = [];
   final List<_SelectedAdImage> _selectedImages = [];
+  List<String> _existingImageUrls = [];
   String? _draftAdId;
   String? _categoryId;
   String? _wilayaCode;
@@ -44,6 +46,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
   @override
   void initState() {
     super.initState();
+    _draftAdId = widget.draftId;
     _loadOptions();
   }
 
@@ -74,8 +77,12 @@ class _CreateAdPageState extends State<CreateAdPage> {
       setState(() {
         _categories = results[0] as List<MarketplaceCategory>;
         _wilayas = results[1] as List<Wilaya>;
-        _loading = false;
       });
+      if (_draftAdId != null) {
+        await _loadDraft();
+      } else if (mounted) {
+        setState(() => _loading = false);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -84,6 +91,72 @@ class _CreateAdPageState extends State<CreateAdPage> {
             ? 'تعذر تحميل الفئات والولايات. تحقق من الاتصال وإعداد قاعدة البيانات.'
             : 'Impossible de charger les catégories et les wilayas.';
       });
+    }
+  }
+
+  Future<void> _loadDraft() async {
+    final user = _client.auth.currentUser;
+    if (user == null || _draftAdId == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = isArabic
+              ? 'سجّل الدخول لفتح المسودة.'
+              : 'Connectez-vous pour ouvrir ce brouillon.';
+        });
+      }
+      return;
+    }
+    try {
+      final row = await _client
+          .from('listings')
+          .select('id,title,description,price_dzd,price,condition,category_id,wilaya_code,commune_id,image_urls,status')
+          .eq('id', _draftAdId!)
+          .eq('seller_id', user.id)
+          .eq('status', 'draft')
+          .maybeSingle();
+      if (row == null) {
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _loadError = isArabic
+                ? 'المسودة غير موجودة أو لم تعد قابلة للتعديل.'
+                : 'Brouillon introuvable ou non modifiable.';
+          });
+        }
+        return;
+      }
+      final wilayaCode = row['wilaya_code']?.toString();
+      List<Commune> communes = [];
+      if (wilayaCode != null) {
+        communes = await LocationRepository(_client).getCommunes(wilayaCode);
+      }
+      final rawImages = row['image_urls'];
+      final images = rawImages is List
+          ? rawImages.map((value) => value.toString()).where((value) => value.isNotEmpty).toList()
+          : <String>[];
+      if (!mounted) return;
+      setState(() {
+        _title.text = row['title']?.toString() ?? '';
+        _description.text = row['description']?.toString() ?? '';
+        _price.text = ((row['price_dzd'] as num?) ?? (row['price'] as num?) ?? 0).toStringAsFixed(0);
+        _condition = row['condition']?.toString() ?? 'good';
+        _categoryId = row['category_id']?.toString();
+        _wilayaCode = wilayaCode;
+        _communes = communes;
+        _communeId = row['commune_id']?.toString();
+        _existingImageUrls = images;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = isArabic
+              ? 'تعذر تحميل المسودة. تحقق من الاتصال ثم أعد المحاولة.'
+              : 'Impossible de charger le brouillon. Vérifiez la connexion.';
+        });
+      }
     }
   }
 
@@ -113,13 +186,14 @@ class _CreateAdPageState extends State<CreateAdPage> {
   }
 
   Future<void> _pickImages() async {
-    if (_selectedImages.length >= 10) {
+    final remainingSlots = 10 - _existingImageUrls.length - _selectedImages.length;
+    if (remainingSlots <= 0) {
       _showMessage(isArabic ? 'يمكن إضافة 10 صور كحد أقصى.' : 'Vous pouvez ajouter 10 photos maximum.');
       return;
     }
     try {
       final files = await ImagePicker().pickMultiImage(
-        limit: 10 - _selectedImages.length,
+        limit: remainingSlots,
         maxWidth: 1600,
         maxHeight: 1600,
         imageQuality: 85,
@@ -146,7 +220,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
       }
       if (!mounted) return;
       setState(() {
-        _selectedImages.addAll(additions.take(10 - _selectedImages.length));
+        _selectedImages.addAll(additions.take(remainingSlots));
       });
       if (additions.isEmpty) {
         _showMessage(isArabic
@@ -249,12 +323,17 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _draftAdId = row['id'] as String;
       } else {
         listingData.remove('seller_id');
-        await _client
+        final updated = await _client
             .from('listings')
             .update(listingData)
             .eq('id', _draftAdId!)
             .eq('seller_id', user.id)
-            .eq('status', 'draft');
+            .eq('status', 'draft')
+            .select('id')
+            .maybeSingle();
+        if (updated == null) {
+          throw StateError('Draft is no longer editable by this account.');
+        }
       }
 
       if (_selectedImages.isNotEmpty) {
@@ -262,12 +341,17 @@ class _CreateAdPageState extends State<CreateAdPage> {
           listingId: _draftAdId!,
           userId: user.id,
         );
-        await _client
+        final updatedImages = await _client
             .from('listings')
-            .update({'image_urls': imageUrls})
+            .update({'image_urls': [..._existingImageUrls, ...imageUrls]})
             .eq('id', _draftAdId!)
             .eq('seller_id', user.id)
-            .eq('status', 'draft');
+            .eq('status', 'draft')
+            .select('id')
+            .maybeSingle();
+        if (updatedImages == null) {
+          throw StateError('Draft image update was not accepted.');
+        }
       }
 
       if (!mounted) return;
@@ -317,7 +401,9 @@ class _CreateAdPageState extends State<CreateAdPage> {
       textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(isArabic ? 'إضافة إعلان' : 'Nouvelle annonce'),
+          title: Text(_draftAdId == null
+              ? (isArabic ? 'إضافة إعلان' : 'Nouvelle annonce')
+              : (isArabic ? 'تعديل المسودة' : 'Modifier le brouillon')),
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -464,10 +550,41 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 10),
                             OutlinedButton.icon(
-                              onPressed: _saving || _selectedImages.length >= 10 ? null : _pickImages,
+                              onPressed: _saving || _existingImageUrls.length + _selectedImages.length >= 10 ? null : _pickImages,
                               icon: const Icon(Icons.add_photo_alternate_outlined),
                               label: Text(isArabic ? 'اختيار الصور' : 'Choisir des photos'),
                             ),
+                            if (_existingImageUrls.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                isArabic
+                                    ? 'الصور المحفوظة (${_existingImageUrls.length})'
+                                    : 'Photos enregistrées (${_existingImageUrls.length})',
+                                style: t.textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 8),
+                              GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: _existingImageUrls.length,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                ),
+                                itemBuilder: (context, index) => ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(
+                                    _existingImageUrls[index],
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      color: t.colorScheme.surfaceContainerHighest,
+                                      child: const Icon(Icons.broken_image_outlined),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (_selectedImages.isNotEmpty) ...[
                               const SizedBox(height: 10),
                               GridView.builder(
@@ -571,7 +688,9 @@ class _CreateAdPageState extends State<CreateAdPage> {
                               icon: _saving
                                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                                   : const Icon(Icons.save_outlined),
-                              label: Text(isArabic ? 'حفظ كمسودة' : 'Enregistrer le brouillon'),
+                              label: Text(_draftAdId == null
+                                  ? (isArabic ? 'حفظ كمسودة' : 'Enregistrer le brouillon')
+                                  : (isArabic ? 'حفظ التعديلات' : 'Enregistrer les modifications')),
                             ),
                           ],
                         ),

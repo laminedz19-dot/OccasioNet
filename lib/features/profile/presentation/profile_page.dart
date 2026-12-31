@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../ads/presentation/my_listings_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({required this.locale, super.key});
@@ -267,6 +268,18 @@ class _ProfilePageState extends State<ProfilePage> {
                                   )
                                 : const Icon(Icons.save_outlined),
                             label: Text(isArabic ? 'حفظ التغييرات' : 'Enregistrer'),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => MyListingsPage(locale: widget.locale),
+                                      ),
+                                    ),
+                            icon: const Icon(Icons.inventory_2_outlined),
+                            label: Text(isArabic ? 'إعلاناتي' : 'Mes annonces'),
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
