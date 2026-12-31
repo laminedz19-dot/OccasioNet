@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/app_config.dart';
 import '../../auth/presentation/auth_page.dart';
 import '../../ads/presentation/create_ad_page.dart';
+import '../../ads/presentation/ad_details_page.dart';
 import '../../categories/data/category_repository.dart';
 import '../../categories/domain/category.dart';
 import '../../profile/presentation/profile_page.dart';
@@ -156,7 +157,11 @@ class _HomePageState extends State<HomePage> {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: Column(
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => AdDetailsPage(adId: ad['id'].toString(), locale: widget.locale),
+        )),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AspectRatio(
@@ -218,6 +223,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

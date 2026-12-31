@@ -4,7 +4,6 @@ import '../domain/wilaya.dart';
 
 class LocationRepository {
   LocationRepository(this._client);
-
   final SupabaseClient _client;
 
   Future<List<Wilaya>> getWilayas() async {

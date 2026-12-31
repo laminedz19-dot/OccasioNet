@@ -6,13 +6,11 @@ class MarketplaceCategory {
     this.nameFr,
     this.parentId,
   });
-
   final String id;
   final String slug;
   final String nameAr;
   final String? nameFr;
   final String? parentId;
-
   factory MarketplaceCategory.fromJson(Map<String, dynamic> json) =>
       MarketplaceCategory(
         id: json['id'].toString(),
