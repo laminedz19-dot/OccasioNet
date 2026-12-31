@@ -50,10 +50,11 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     final imageUrls = rawImages is List
         ? rawImages.whereType<String>().toList()
         : <String>[];
-    final category = _nestedName(ad['categories'], isArabic ? 'name_ar' : 'name_latin');
-    final wilaya = _nestedName(ad['wilayas'], isArabic ? 'name_ar' : 'name_fr');
-    final commune = _nestedName(ad['communes'], isArabic ? 'name_ar' : 'name_fr');
-    final price = (ad['price_dzd'] as num?)?.toStringAsFixed(0) ?? '0';
+    final category = _nestedName(ad['categories'], isArabic ? 'name_ar' : 'name_fr');
+    final wilaya = _nestedName(ad['wilayas'], isArabic ? 'name_ar' : 'name_latin');
+    final commune = _nestedName(ad['communes'], isArabic ? 'name_ar' : 'name_latin');
+    final priceValue = (ad['price_dzd'] as num?) ?? (ad['price'] as num?) ?? 0;
+    final price = priceValue.toStringAsFixed(0);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
