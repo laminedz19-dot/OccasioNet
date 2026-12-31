@@ -1,0 +1,394 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AdminDashboardPage extends StatefulWidget {
+  const AdminDashboardPage({required this.locale, super.key});
+
+  final Locale locale;
+
+  @override
+  State<AdminDashboardPage> createState() => _AdminDashboardPageState();
+}
+
+class _AdminDashboardPageState extends State<AdminDashboardPage> {
+  late Future<List<Map<String, dynamic>>> _listings;
+  late Future<List<Map<String, dynamic>>> _reports;
+  late Future<List<Map<String, dynamic>>> _payments;
+  bool _working = false;
+
+  bool get isArabic => widget.locale.languageCode == 'ar';
+  SupabaseClient get _client => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _listings = _client
+        .from('listings')
+        .select('id,title,status,price_dzd,price,created_at,seller_id')
+        .inFilter('status', ['draft', 'rejected'])
+        .order('created_at', ascending: false)
+        .limit(100)
+        .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+    _reports = _client
+        .from('listing_reports')
+        .select('id,listing_id,reporter_id,reason,details,status,created_at,listings(title,status)')
+        .eq('status', 'open')
+        .order('created_at', ascending: false)
+        .limit(100)
+        .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+    _payments = _client
+        .from('payment_requests')
+        .select('id,user_id,amount_dzd,payment_method,transaction_reference,user_note,status,created_at,profiles(full_name,email)')
+        .eq('status', 'pending')
+        .order('created_at', ascending: false)
+        .limit(100)
+        .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<void> _refresh() async {
+    setState(_reload);
+    try {
+      await Future.wait([_listings, _reports, _payments]);
+    } catch (_) {
+      // Each tab displays its own retry state.
+    }
+  }
+
+  Future<void> _confirmAndRun({
+    required String title,
+    required String message,
+    required String actionLabel,
+    required Future<void> Function() action,
+  }) async {
+    if (_working) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(isArabic ? 'إلغاء' : 'Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _working = true);
+    try {
+      await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic ? 'تم تنفيذ العملية.' : 'Action effectuée.')),
+      );
+      await _refresh();
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذرت العملية: ${error.message}'
+            : 'Action impossible : ${error.message}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic ? 'تعذرت العملية. حاول مجدداً.' : 'Action impossible. Réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  String _date(dynamic raw) {
+    final value = DateTime.tryParse(raw?.toString() ?? '');
+    if (value == null) return '';
+    final local = value.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+  }
+
+  Widget _loadingOrError<T>(AsyncSnapshot<T> snapshot, VoidCallback retry) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(isArabic ? 'تعذر تحميل البيانات.' : 'Impossible de charger les données.'),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: retry,
+                icon: const Icon(Icons.refresh),
+                label: Text(isArabic ? 'إعادة المحاولة' : 'Réessayer'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _empty(String message) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(message, textAlign: TextAlign.center),
+        ),
+      );
+
+  Widget _listingsTab() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _listings,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done || snapshot.hasError) {
+            return _loadingOrError(snapshot, _refresh);
+          }
+          final rows = snapshot.data ?? const [];
+          if (rows.isEmpty) return _empty(isArabic ? 'لا توجد إعلانات تنتظر المراجعة.' : 'Aucune annonce à modérer.');
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              final price = (row['price_dzd'] as num?) ?? (row['price'] as num?) ?? 0;
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(row['title']?.toString() ?? '',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 5),
+                      Text('${price.toStringAsFixed(0)} دج · ${row['status']} · ${_date(row['created_at'])}'),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'نشر الإعلان؟' : 'Publier l’annonce ?',
+                              message: isArabic ? 'سيصبح الإعلان ظاهراً لجميع المستخدمين.' : 'L’annonce sera visible par tous.',
+                              actionLabel: isArabic ? 'نشر' : 'Publier',
+                              action: () async {
+                                await _client.from('listings').update({'status': 'published'}).eq('id', row['id'].toString());
+                              },
+                            ),
+                            icon: const Icon(Icons.check),
+                            label: Text(isArabic ? 'قبول ونشر' : 'Approuver'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'رفض الإعلان؟' : 'Refuser l’annonce ?',
+                              message: isArabic ? 'سيبقى الإعلان غير منشور.' : 'L’annonce restera non publiée.',
+                              actionLabel: isArabic ? 'رفض' : 'Refuser',
+                              action: () async {
+                                await _client.from('listings').update({'status': 'rejected'}).eq('id', row['id'].toString());
+                              },
+                            ),
+                            icon: const Icon(Icons.close),
+                            label: Text(isArabic ? 'رفض' : 'Refuser'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+
+  Widget _reportsTab() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _reports,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done || snapshot.hasError) {
+            return _loadingOrError(snapshot, _refresh);
+          }
+          final rows = snapshot.data ?? const [];
+          if (rows.isEmpty) return _empty(isArabic ? 'لا توجد بلاغات مفتوحة.' : 'Aucun signalement ouvert.');
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              final listing = row['listings'];
+              final listingTitle = listing is Map ? listing['title']?.toString() : '';
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(listingTitle ?? (isArabic ? 'إعلان محذوف' : 'Annonce indisponible'),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 5),
+                      Text('${row['reason']} · ${_date(row['created_at'])}'),
+                      if ((row['details']?.toString() ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(row['details'].toString()),
+                      ],
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'إغلاق البلاغ؟' : 'Clôturer le signalement ?',
+                              message: isArabic ? 'سيتم تسجيل البلاغ كمراجع.' : 'Le signalement sera marqué comme examiné.',
+                              actionLabel: isArabic ? 'تمت المراجعة' : 'Examiner',
+                              action: () async {
+                                await _client.from('listing_reports').update({
+                                  'status': 'reviewed',
+                                  'reviewed_by': _client.auth.currentUser!.id,
+                                  'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+                                }).eq('id', row['id'].toString());
+                              },
+                            ),
+                            child: Text(isArabic ? 'تمت المراجعة' : 'Examiner'),
+                          ),
+                          OutlinedButton(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'رفض البلاغ؟' : 'Rejeter le signalement ?',
+                              message: isArabic ? 'سيتم إغلاق البلاغ دون إجراء.' : 'Le signalement sera clôturé sans action.',
+                              actionLabel: isArabic ? 'إغلاق' : 'Clôturer',
+                              action: () async {
+                                await _client.from('listing_reports').update({
+                                  'status': 'dismissed',
+                                  'reviewed_by': _client.auth.currentUser!.id,
+                                  'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+                                }).eq('id', row['id'].toString());
+                              },
+                            ),
+                            child: Text(isArabic ? 'إغلاق دون إجراء' : 'Clôturer sans action'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+
+  Widget _paymentsTab() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _payments,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done || snapshot.hasError) {
+            return _loadingOrError(snapshot, _refresh);
+          }
+          final rows = snapshot.data ?? const [];
+          if (rows.isEmpty) return _empty(isArabic ? 'لا توجد طلبات دفع معلقة.' : 'Aucun paiement en attente.');
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              final profile = row['profiles'];
+              final name = profile is Map ? profile['full_name']?.toString() : null;
+              final reference = row['transaction_reference']?.toString() ?? '';
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name?.isNotEmpty == true ? name! : (isArabic ? 'مستخدم' : 'Utilisateur'),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 5),
+                      Text('${row['amount_dzd']} دج · ${row['payment_method']} · ${_date(row['created_at'])}'),
+                      if (reference.isNotEmpty) Text('${isArabic ? 'مرجع العملية' : 'Référence'}: $reference'),
+                      if ((row['user_note']?.toString() ?? '').isNotEmpty) Text(row['user_note'].toString()),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'قبول الدفع؟' : 'Approuver le paiement ?',
+                              message: isArabic ? 'تأكدت من وصول المبلغ ومطابقة الإثبات.' : 'Confirmez que le paiement a bien été reçu.',
+                              actionLabel: isArabic ? 'قبول' : 'Approuver',
+                              action: () async {
+                                await _client.from('payment_requests').update({
+                                  'status': 'approved',
+                                  'reviewed_by': _client.auth.currentUser!.id,
+                                  'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+                                  'rejection_reason': null,
+                                }).eq('id', row['id'].toString());
+                              },
+                            ),
+                            child: Text(isArabic ? 'قبول' : 'Approuver'),
+                          ),
+                          OutlinedButton(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'رفض الدفع؟' : 'Refuser le paiement ?',
+                              message: isArabic ? 'سيُرفض طلب الدفع.' : 'La demande sera refusée.',
+                              actionLabel: isArabic ? 'رفض' : 'Refuser',
+                              action: () async {
+                                await _client.from('payment_requests').update({
+                                  'status': 'rejected',
+                                  'rejection_reason': isArabic ? 'تعذر التحقق من إثبات الدفع.' : 'Preuve de paiement non validée.',
+                                  'reviewed_by': _client.auth.currentUser!.id,
+                                  'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+                                }).eq('id', row['id'].toString());
+                              },
+                            ),
+                            child: Text(isArabic ? 'رفض' : 'Refuser'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: DefaultTabController(
+          length: 3,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(isArabic ? 'لوحة الإدارة' : 'Administration'),
+              actions: [
+                IconButton(
+                  tooltip: isArabic ? 'تحديث' : 'Actualiser',
+                  onPressed: _working ? null : _refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+              bottom: TabBar(
+                isScrollable: true,
+                tabs: [
+                  Tab(text: isArabic ? 'الإعلانات' : 'Annonces'),
+                  Tab(text: isArabic ? 'البلاغات' : 'Signalements'),
+                  Tab(text: isArabic ? 'المدفوعات' : 'Paiements'),
+                ],
+              ),
+            ),
+            body: TabBarView(
+              children: [_listingsTab(), _reportsTab(), _paymentsTab()],
+            ),
+          ),
+        ),
+      );
+}
