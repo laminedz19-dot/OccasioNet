@@ -66,10 +66,6 @@ begin
   )
   on conflict (id) do update
     set email = excluded.email,
-        phone = case
-          when excluded.phone <> '' then excluded.phone
-          else public.profiles.phone
-        end,
         email_confirmed = excluded.email_confirmed,
         updated_at = now();
 
