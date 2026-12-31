@@ -175,13 +175,14 @@ class _CreateAdPageState extends State<CreateAdPage> {
   }
 
   Future<void> _pickImages() async {
-    if (_selectedImages.length >= 10) {
+    final remainingSlots = 10 - _existingImageUrls.length - _selectedImages.length;
+    if (remainingSlots <= 0) {
       _showMessage(isArabic ? 'يمكن إضافة 10 صور كحد أقصى.' : 'Vous pouvez ajouter 10 photos maximum.');
       return;
     }
     try {
       final files = await ImagePicker().pickMultiImage(
-        limit: 10 - _selectedImages.length,
+        limit: remainingSlots,
         maxWidth: 1600,
         maxHeight: 1600,
         imageQuality: 85,
@@ -208,7 +209,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
       }
       if (!mounted) return;
       setState(() {
-        _selectedImages.addAll(additions.take(10 - _selectedImages.length));
+        _selectedImages.addAll(additions.take(remainingSlots));
       });
       if (additions.isEmpty) {
         _showMessage(isArabic
@@ -528,7 +529,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 10),
                             OutlinedButton.icon(
-                              onPressed: _saving || _selectedImages.length >= 10 ? null : _pickImages,
+                              onPressed: _saving || _existingImageUrls.length + _selectedImages.length >= 10 ? null : _pickImages,
                               icon: const Icon(Icons.add_photo_alternate_outlined),
                               label: Text(isArabic ? 'اختيار الصور' : 'Choisir des photos'),
                             ),
