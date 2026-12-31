@@ -23,7 +23,9 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final _controller = TextEditingController();
+  final _scrollController = ScrollController();
   late Future<List<Map<String, dynamic>>> _messages;
+  int _lastRenderedMessageCount = -1;
   bool _sending = false;
   late final RealtimeChannel _messageChannel;
 
@@ -57,6 +59,7 @@ class _ChatPageState extends State<ChatPage> {
   void dispose() {
     unawaited(Supabase.instance.client.removeChannel(_messageChannel));
     _controller.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -93,6 +96,19 @@ class _ChatPageState extends State<ChatPage> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  void _scrollToLatestMessage(int messageCount) {
+    if (messageCount == _lastRenderedMessageCount) return;
+    _lastRenderedMessageCount = messageCount;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   String _messageTimeLabel(dynamic value) {
@@ -138,6 +154,7 @@ class _ChatPageState extends State<ChatPage> {
                     );
                   }
                   final messages = snapshot.data ?? const [];
+                  _scrollToLatestMessage(messages.length);
                   if (messages.isEmpty) {
                     return Center(
                       child: Text(isArabic
@@ -146,6 +163,7 @@ class _ChatPageState extends State<ChatPage> {
                     );
                   }
                   return ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.all(14),
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
