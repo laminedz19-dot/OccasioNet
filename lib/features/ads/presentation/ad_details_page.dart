@@ -142,12 +142,12 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
       if (!mounted || client.auth.currentUser == null) return;
     }
 
-    const reasons = <String, String>{
-      'fraud': 'احتيال أو طلب دفع مشبوه',
-      'prohibited': 'سلعة ممنوعة أو مخالفة',
-      'misleading': 'معلومات أو صور مضللة',
-      'duplicate': 'إعلان مكرر',
-      'other': 'سبب آخر',
+    final reasons = <String, String>{
+      'fraud': isArabic ? 'احتيال أو طلب دفع مشبوه' : 'Fraude ou demande de paiement suspecte',
+      'prohibited': isArabic ? 'سلعة ممنوعة أو مخالفة' : 'Produit interdit ou non conforme',
+      'misleading': isArabic ? 'معلومات أو صور مضللة' : 'Informations ou photos trompeuses',
+      'duplicate': isArabic ? 'إعلان مكرر' : 'Annonce en double',
+      'other': isArabic ? 'سبب آخر' : 'Autre motif',
     };
     var selectedReason = 'fraud';
     final detailsController = TextEditingController();
