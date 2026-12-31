@@ -155,12 +155,15 @@ class _HomePageState extends State<HomePage> {
     switch (_sortOrder) {
       case 'price_asc':
         visible.sort((a, b) => priceOf(a).compareTo(priceOf(b)));
+        break;
       case 'price_desc':
         visible.sort((a, b) => priceOf(b).compareTo(priceOf(a)));
+        break;
       default:
         visible.sort((a, b) => (b['created_at'] ?? '')
             .toString()
             .compareTo((a['created_at'] ?? '').toString()));
+        break;
     }
     return visible;
   }
@@ -467,6 +470,7 @@ class _HomePageState extends State<HomePage> {
                           _conditionChip('like_new', isArabic ? 'شبه جديد' : 'Comme neuf'),
                           _conditionChip('good', isArabic ? 'جيد' : 'Bon état'),
                           _conditionChip('fair', isArabic ? 'مستعمل' : 'État correct'),
+                          _conditionChip('for_parts', isArabic ? 'للإصلاح' : 'Pour pièces'),
                         ],
                       ),
                       const SizedBox(height: 12),
