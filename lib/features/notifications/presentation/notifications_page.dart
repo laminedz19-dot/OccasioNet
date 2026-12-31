@@ -137,6 +137,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         return 'Statut de votre annonce mis à jour';
       case 'listing_paused':
         return 'Votre annonce a été mise en pause';
+      case 'payment_approved':
+        return 'Paiement approuvé';
+      case 'payment_rejected':
+        return 'Paiement refusé';
       default:
         return 'Notification';
     }
@@ -155,6 +159,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         return Icons.sell_outlined;
       case 'listing_paused':
         return Icons.pause_circle_outline;
+      case 'payment_approved':
+        return Icons.payments_outlined;
+      case 'payment_rejected':
+        return Icons.warning_amber_outlined;
       default:
         return Icons.notifications_outlined;
     }
