@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -115,11 +116,32 @@ class _MessagingPageState extends State<MessagingPage> {
                     final title = listing is Map
                         ? (listing['title'] ?? '').toString()
                         : (isArabic ? 'إعلان' : 'Annonce');
+                    final rawMessages = row['listing_messages'];
+                    final latest = rawMessages is List && rawMessages.isNotEmpty
+                        ? rawMessages.first
+                        : null;
+                    final preview = latest is Map
+                        ? (latest['body'] ?? '').toString()
+                        : (isArabic ? 'ابدأ المحادثة الآن' : 'Démarrer la discussion');
+                    final rawDate = latest is Map ? latest['created_at'] : null;
+                    final dateLabel = rawDate == null
+                        ? ''
+                        : DateFormat('dd/MM HH:mm').format(DateTime.parse(rawDate.toString()).toLocal());
                     return Card(
                       child: ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.chat_outlined)),
                         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(isArabic ? 'محادثة حول الإعلان' : 'Discussion à propos de l’annonce'),
+                        subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        isThreeLine: dateLabel.isNotEmpty,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (dateLabel.isNotEmpty)
+                              Text(dateLabel, style: Theme.of(context).textTheme.labelSmall),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
