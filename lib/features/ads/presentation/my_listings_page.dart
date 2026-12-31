@@ -94,6 +94,78 @@ class _MyListingsPageState extends State<MyListingsPage> {
     return '$day/$month/${local.year}';
   }
 
+  Future<void> _changeListingStatus(
+    Map<String, dynamic> listing,
+    String nextStatus,
+  ) async {
+    if (_deleting) return;
+    final labels = {
+      'paused': isArabic ? 'إيقاف الإعلان مؤقتاً' : 'Mettre en pause',
+      'published': isArabic ? 'إعادة نشر الإعلان' : 'Reprendre l’annonce',
+      'sold': isArabic ? 'تحديد الإعلان كمباع' : 'Marquer comme vendu',
+    };
+    final actionLabel = labels[nextStatus] ?? nextStatus;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(actionLabel),
+        content: Text(isArabic
+            ? 'هل تريد تأكيد تغيير حالة هذا الإعلان؟'
+            : 'Confirmez-vous le changement de statut de cette annonce ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(isArabic ? 'إلغاء' : 'Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(isArabic ? 'تأكيد' : 'Confirmer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      final updated = await Supabase.instance.client
+          .from('listings')
+          .update({'status': nextStatus})
+          .eq('id', listing['id'].toString())
+          .eq('seller_id', user.id)
+          .eq('status', listing['status'].toString())
+          .select('id')
+          .maybeSingle();
+      if (!mounted) return;
+      if (updated == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isArabic
+              ? 'لم تتغير حالة الإعلان. حدّث القائمة وحاول مجدداً.'
+              : 'Statut inchangé. Actualisez la liste et réessayez.')),
+        );
+        await _refresh();
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تم تحديث حالة الإعلان.'
+            : 'Statut de l’annonce mis à jour.')),
+      );
+      await _refresh();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر تحديث الإعلان. حاول مجدداً.'
+            : 'Impossible de mettre à jour l’annonce. Réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   Future<void> _deleteDraft(Map<String, dynamic> listing) async {
     if (_deleting || listing['status'] != 'draft') return;
     final confirmed = await showDialog<bool>(
@@ -280,6 +352,29 @@ class _MyListingsPageState extends State<MyListingsPage> {
                         icon: const Icon(Icons.open_in_new, size: 16),
                         label: Text(isArabic ? 'عرض الإعلان' : 'Voir l’annonce'),
                       ),
+                    ),
+                  if (status == 'published' || status == 'paused')
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _deleting ? null : () => _changeListingStatus(
+                            listing,
+                            status == 'published' ? 'paused' : 'published',
+                          ),
+                          icon: Icon(status == 'published'
+                              ? Icons.pause_circle_outline
+                              : Icons.play_circle_outline),
+                          label: Text(status == 'published'
+                              ? (isArabic ? 'إيقاف مؤقت' : 'Pause')
+                              : (isArabic ? 'إعادة النشر' : 'Reprendre')),
+                        ),
+                        TextButton.icon(
+                          onPressed: _deleting ? null : () => _changeListingStatus(listing, 'sold'),
+                          icon: const Icon(Icons.sell_outlined),
+                          label: Text(isArabic ? 'تم البيع' : 'Vendu'),
+                        ),
+                      ],
                     ),
                   if (status == 'draft')
                     Wrap(
