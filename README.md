@@ -41,3 +41,9 @@ flutter build web
 ```
 
 Apply hosted database migrations only after reviewing them and receiving explicit approval. GitHub Actions validates SQL syntax, Flutter analysis, tests, Android debug APK builds and the web build on pull requests and `main`.
+
+## Admin moderation
+
+The Flutter administrator dashboard is available from the signed-in profile when the current account has an administrator role in `public.user_roles`. It provides queues for draft listings, user reports, and pending manual payment requests. Authorization is enforced by Supabase RLS; the client does not contain a service-role key.
+
+The required admin-role and moderation policies are staged in the live-schema alignment migration. Do not apply that migration or any other pending migration to the hosted project until the schema has been reviewed and approved.
