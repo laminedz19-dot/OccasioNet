@@ -1,0 +1,536 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/config/app_config.dart';
+import '../../auth/presentation/auth_page.dart';
+import '../../ads/presentation/create_ad_page.dart';
+import '../../categories/data/category_repository.dart';
+import '../../categories/domain/category.dart';
+import '../../profile/presentation/profile_page.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({
+    required this.locale,
+    required this.onToggleLocale,
+    required this.onToggleTheme,
+    super.key,
+  });
+
+  final Locale locale;
+  final VoidCallback onToggleLocale;
+  final VoidCallback onToggleTheme;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late Future<List<MarketplaceCategory>> _categories;
+  late Future<List<Map<String, dynamic>>> _ads;
+  final TextEditingController _searchController = TextEditingController();
+  String? _selectedCategoryId;
+
+  bool get isArabic => widget.locale.languageCode == 'ar';
+  bool get _configured => AppConfig.hasSupabaseConfiguration;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    if (!_configured) {
+      _categories = Future.value(const []);
+      _ads = Future.value(const []);
+      return;
+    }
+    final client = Supabase.instance.client;
+    _categories = CategoryRepository(client).getActiveCategories();
+    _ads = _loadAds(client);
+  }
+
+  Future<List<Map<String, dynamic>>> _loadAds(SupabaseClient client) async {
+    final rows = await client
+        .from('listings')
+        .select(
+          'id,category_id,title,description,price_dzd,price,condition,created_at,'
+          'image_urls,categories(name_ar,name_fr)',
+        )
+        .eq('status', 'published')
+        .order('created_at', ascending: false)
+        .limit(60);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _refresh() async {
+    setState(_reload);
+    try {
+      await Future.wait([_categories, _ads]);
+    } catch (_) {
+      // The FutureBuilders below render a localized retry state.
+    }
+  }
+
+  void _openAccount(BuildContext context) {
+    final signedIn = _configured &&
+        Supabase.instance.client.auth.currentUser != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => signedIn
+            ? ProfilePage(locale: widget.locale)
+            : const AuthPage(),
+      ),
+    );
+  }
+
+  void _openCreateAd(BuildContext context) {
+    final signedIn = _configured &&
+        Supabase.instance.client.auth.currentUser != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => signedIn
+            ? CreateAdPage(locale: widget.locale)
+            : const AuthPage(),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _visibleAds(
+    List<Map<String, dynamic>> ads,
+  ) {
+    final query = _searchController.text.trim().toLowerCase();
+    return ads.where((ad) {
+      final categoryMatches = _selectedCategoryId == null ||
+          (ad['category_id']?.toString() == _selectedCategoryId);
+      final title = (ad['title'] ?? '').toString().toLowerCase();
+      final description = (ad['description'] ?? '').toString().toLowerCase();
+      return categoryMatches &&
+          (query.isEmpty || title.contains(query) || description.contains(query));
+    }).toList(growable: false);
+  }
+
+  String _categoryName(MarketplaceCategory category) =>
+      isArabic ? category.nameAr : (category.nameFr ?? category.nameAr);
+
+  String _adCategoryName(Map<String, dynamic> ad) {
+    final category = ad['categories'];
+    if (category is! Map) return '';
+    return isArabic
+        ? (category['name_ar'] ?? '').toString()
+        : (category['name_fr'] ?? category['name_ar'] ?? '').toString();
+  }
+
+  String _conditionLabel(String? condition) {
+    const ar = {
+      'new': 'جديد',
+      'like_new': 'شبه جديد',
+      'good': 'حالة جيدة',
+      'fair': 'مستعمل',
+      'for_parts': 'للإصلاح',
+    };
+    const fr = {
+      'new': 'Neuf',
+      'like_new': 'Comme neuf',
+      'good': 'Bon état',
+      'fair': 'État correct',
+      'for_parts': 'Pour pièces',
+    };
+    return (isArabic ? ar : fr)[condition] ??
+        (isArabic ? 'حالة غير محددة' : 'État non précisé');
+  }
+
+  Widget _buildAdCard(BuildContext context, Map<String, dynamic> ad) {
+    final theme = Theme.of(context);
+    final rawImages = ad['image_urls'];
+    final imageUrl = rawImages is List && rawImages.isNotEmpty
+        ? rawImages.first?.toString()
+        : null;
+    final price = (ad['price_dzd'] as num?)?.toStringAsFixed(0) ?? '0';
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.25,
+            child: imageUrl == null
+                ? Container(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    child: Icon(
+                      Icons.image_outlined,
+                      size: 42,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                : Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      child: const Icon(Icons.broken_image_outlined, size: 38),
+                    ),
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ad['title']?.toString() ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '$price دج',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _adCategoryName(ad),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _conditionLabel(ad['condition']?.toString()),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.secondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final signedIn = _configured &&
+        Supabase.instance.client.auth.currentUser != null;
+
+    return Directionality(
+      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'OccasioNet',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          actions: [
+            IconButton(
+              tooltip: signedIn
+                  ? (isArabic ? 'حسابي' : 'Mon compte')
+                  : (isArabic ? 'تسجيل الدخول أو إنشاء حساب' : 'Connexion / Inscription'),
+              onPressed: () => _openAccount(context),
+              icon: Icon(
+                signedIn ? Icons.account_circle_outlined : Icons.person_outline,
+              ),
+            ),
+            IconButton(
+              tooltip: isArabic ? 'تغيير اللغة' : 'Changer la langue',
+              onPressed: widget.onToggleLocale,
+              icon: const Icon(Icons.translate),
+            ),
+            IconButton(
+              tooltip: isArabic ? 'تغيير المظهر' : 'Changer le thème',
+              onPressed: widget.onToggleTheme,
+              icon: const Icon(Icons.contrast_outlined),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              theme.colorScheme.primary,
+                              theme.colorScheme.tertiary,
+                            ],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isArabic
+                                  ? 'بيع، اشترِ، وأعد الاستخدام'
+                                  : 'Vendez, achetez, réutilisez',
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              isArabic
+                                  ? 'كل ما تبحث عنه من الأشياء المستعملة في مكان واحد.'
+                                  : 'Tout ce que vous cherchez en occasion, au même endroit.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white.withValues(alpha: .9),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            TextField(
+                              controller: _searchController,
+                              onChanged: (_) => setState(() {}),
+                              textDirection:
+                                  isArabic ? TextDirection.rtl : TextDirection.ltr,
+                              decoration: InputDecoration(
+                                hintText: isArabic
+                                    ? 'ابحث عن منتج أو إعلان...'
+                                    : 'Rechercher un produit ou une annonce...',
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon: _searchController.text.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: isArabic ? 'مسح البحث' : 'Effacer',
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          setState(() {});
+                                        },
+                                        icon: const Icon(Icons.close),
+                                      ),
+                                filled: true,
+                                fillColor: Colors.white,
+                                hintStyle: TextStyle(color: Colors.grey.shade600),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        isArabic ? 'تصفح حسب الفئة' : 'Explorer les catégories',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 44,
+                        child: FutureBuilder<List<MarketplaceCategory>>(
+                          future: _categories,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return Center(
+                                child: Text(
+                                  isArabic
+                                      ? 'تعذر تحميل الفئات. اسحب للتحديث.'
+                                      : 'Catégories indisponibles. Tirez pour actualiser.',
+                                ),
+                              );
+                            }
+                            if (!snapshot.hasData) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            final categories = snapshot.data!;
+                            return ListView(
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(end: 8),
+                                  child: ChoiceChip(
+                                    label: Text(isArabic ? 'الكل' : 'Tout'),
+                                    selected: _selectedCategoryId == null,
+                                    onSelected: (_) => setState(
+                                      () => _selectedCategoryId = null,
+                                    ),
+                                  ),
+                                ),
+                                ...categories.map(
+                                  (category) => Padding(
+                                    padding: const EdgeInsetsDirectional.only(end: 8),
+                                    child: ChoiceChip(
+                                      label: Text(_categoryName(category)),
+                                      selected: _selectedCategoryId == category.id,
+                                      onSelected: (_) => setState(
+                                        () => _selectedCategoryId =
+                                            _selectedCategoryId == category.id
+                                                ? null
+                                                : category.id,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isArabic ? 'الإعلانات الحديثة' : 'Annonces récentes',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: isArabic ? 'تحديث' : 'Actualiser',
+                            onPressed: _refresh,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _ads,
+                  builder: (context, snapshot) {
+                    if (!_configured) {
+                      return SliverToBoxAdapter(
+                        child: _emptyState(
+                          context,
+                          isArabic
+                              ? 'اربط OccasioNet بقاعدة البيانات لعرض الإعلانات.'
+                              : 'Connectez OccasioNet à la base de données pour afficher les annonces.',
+                        ),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return SliverToBoxAdapter(
+                        child: _emptyState(
+                          context,
+                          isArabic
+                              ? 'تعذر تحميل الإعلانات. اسحب للأسفل لإعادة المحاولة.'
+                              : 'Impossible de charger les annonces. Tirez pour réessayer.',
+                        ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      );
+                    }
+                    final ads = _visibleAds(snapshot.data!);
+                    if (ads.isEmpty) {
+                      return SliverToBoxAdapter(
+                        child: _emptyState(
+                          context,
+                          isArabic
+                              ? 'لا توجد إعلانات مطابقة حالياً.'
+                              : 'Aucune annonce correspondante pour le moment.',
+                        ),
+                      );
+                    }
+                    return SliverGrid(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => _buildAdCard(context, ads[index]),
+                        childCount: ads.length,
+                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: .68,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
+          ),
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: 0,
+          onDestinationSelected: (index) {
+            if (index == 2) _openCreateAd(context);
+            if (index == 4) _openAccount(context);
+          },
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              label: isArabic ? 'الرئيسية' : 'Accueil',
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.favorite_border),
+              label: isArabic ? 'المفضلة' : 'Favoris',
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.add_circle_outline),
+              label: isArabic ? 'أضف إعلاناً' : 'Publier',
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: isArabic ? 'الرسائل' : 'Messages',
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline),
+              label: isArabic ? 'حسابي' : 'Compte',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState(BuildContext context, String message) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Row(
+          children: [
+            Icon(
+              Icons.inventory_2_outlined,
+              color: theme.colorScheme.primary,
+              size: 32,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+          ],
+        ),
+      ),
+    );
+  }
+}
