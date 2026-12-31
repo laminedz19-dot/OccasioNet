@@ -179,6 +179,8 @@ create policy payment_requests_insert_own_pending
     and reviewed_at is null
     and consumed_listing_id is null
     and consumed_at is null
+    and receipt_storage_path <> ''
+    and (storage.foldername(receipt_storage_path))[1] = (select auth.uid())::text
   );
 
 drop policy if exists payment_requests_admin_review on public.payment_requests;
