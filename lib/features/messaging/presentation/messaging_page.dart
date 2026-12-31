@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:intl/intl.dart';
@@ -18,6 +19,7 @@ class MessagingPage extends StatefulWidget {
 
 class _MessagingPageState extends State<MessagingPage> {
   late Future<List<Map<String, dynamic>>> _conversations;
+  late final RealtimeChannel _inboxChannel;
 
   bool get isArabic => widget.locale.languageCode == 'ar';
 
@@ -25,6 +27,24 @@ class _MessagingPageState extends State<MessagingPage> {
   void initState() {
     super.initState();
     _reload();
+    final userId = Supabase.instance.client.auth.currentUser?.id ?? 'guest';
+    _inboxChannel = Supabase.instance.client
+        .channel('listing-inbox-$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'listing_messages',
+          callback: (_) {
+            if (mounted) unawaited(_refresh());
+          },
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    unawaited(Supabase.instance.client.removeChannel(_inboxChannel));
+    super.dispose();
   }
 
   void _reload() {
