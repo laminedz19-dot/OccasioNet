@@ -77,10 +77,11 @@ class _CreateAdPageState extends State<CreateAdPage> {
       setState(() {
         _categories = results[0] as List<MarketplaceCategory>;
         _wilayas = results[1] as List<Wilaya>;
-        _loading = false;
       });
       if (_draftAdId != null) {
         await _loadDraft();
+      } else if (mounted) {
+        setState(() => _loading = false);
       }
     } catch (_) {
       if (!mounted) return;
@@ -97,9 +98,12 @@ class _CreateAdPageState extends State<CreateAdPage> {
     final user = _client.auth.currentUser;
     if (user == null || _draftAdId == null) {
       if (mounted) {
-        setState(() => _loadError = isArabic
-            ? 'سجّل الدخول لفتح المسودة.'
-            : 'Connectez-vous pour ouvrir ce brouillon.');
+        setState(() {
+          _loading = false;
+          _loadError = isArabic
+              ? 'سجّل الدخول لفتح المسودة.'
+              : 'Connectez-vous pour ouvrir ce brouillon.';
+        });
       }
       return;
     }
@@ -113,9 +117,12 @@ class _CreateAdPageState extends State<CreateAdPage> {
           .maybeSingle();
       if (row == null) {
         if (mounted) {
-          setState(() => _loadError = isArabic
-              ? 'المسودة غير موجودة أو لم تعد قابلة للتعديل.'
-              : 'Brouillon introuvable ou non modifiable.');
+          setState(() {
+            _loading = false;
+            _loadError = isArabic
+                ? 'المسودة غير موجودة أو لم تعد قابلة للتعديل.'
+                : 'Brouillon introuvable ou non modifiable.';
+          });
         }
         return;
       }
@@ -139,12 +146,16 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _communes = communes;
         _communeId = row['commune_id']?.toString();
         _existingImageUrls = images;
+        _loading = false;
       });
     } catch (_) {
       if (mounted) {
-        setState(() => _loadError = isArabic
-            ? 'تعذر تحميل المسودة. تحقق من الاتصال ثم أعد المحاولة.'
-            : 'Impossible de charger le brouillon. Vérifiez la connexion.');
+        setState(() {
+          _loading = false;
+          _loadError = isArabic
+              ? 'تعذر تحميل المسودة. تحقق من الاتصال ثم أعد المحاولة.'
+              : 'Impossible de charger le brouillon. Vérifiez la connexion.';
+        });
       }
     }
   }
