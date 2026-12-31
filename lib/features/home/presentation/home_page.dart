@@ -92,6 +92,19 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedCategoryId = null;
+      _selectedCondition = null;
+      _selectedWilayaCode = null;
+      _selectedCommuneId = null;
+      _communes = const [];
+      _loadingCommunes = false;
+      _sortOrder = 'newest';
+    });
+  }
+
   void _openAccount(BuildContext context) {
     final signedIn = _configured &&
         Supabase.instance.client.auth.currentUser != null;
@@ -663,6 +676,7 @@ class _HomePageState extends State<HomePage> {
                           isArabic
                               ? 'لا توجد إعلانات مطابقة حالياً.'
                               : 'Aucune annonce correspondante pour le moment.',
+                          onReset: _resetFilters,
                         ),
                       );
                     }
@@ -729,20 +743,40 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _emptyState(BuildContext context, String message) {
+  Widget _emptyState(
+    BuildContext context,
+    String message, {
+    VoidCallback? onReset,
+  }) {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(22),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              color: theme.colorScheme.primary,
-              size: 32,
+            Row(
+              children: [
+                Icon(
+                  Icons.inventory_2_outlined,
+                  color: theme.colorScheme.primary,
+                  size: 32,
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(message)),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(message)),
+            if (onReset != null) ...[
+              const SizedBox(height: 14),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  onPressed: onReset,
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  label: Text(isArabic ? 'مسح البحث والمرشحات' : 'Effacer la recherche et les filtres'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
