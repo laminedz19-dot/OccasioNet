@@ -14,6 +14,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   late Future<List<Map<String, dynamic>>> _listings;
   late Future<List<Map<String, dynamic>>> _reports;
   late Future<List<Map<String, dynamic>>> _payments;
+  late Future<List<Map<String, dynamic>>> _users;
   bool _working = false;
 
   bool get isArabic => widget.locale.languageCode == 'ar';
@@ -47,12 +48,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         .order('created_at', ascending: false)
         .limit(100)
         .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+    _users = _client
+        .from('profiles')
+        .select('id,email,full_name,phone,is_banned,ban_reason,created_at')
+        .order('created_at', ascending: false)
+        .limit(200)
+        .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
   }
 
   Future<void> _refresh() async {
     setState(_reload);
     try {
-      await Future.wait([_listings, _reports, _payments]);
+      await Future.wait([_listings, _reports, _payments, _users]);
     } catch (_) {
       // Each tab displays its own retry state.
     }
@@ -380,11 +387,90 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         },
       );
 
+  Widget _usersTab() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _users,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done || snapshot.hasError) {
+            return _loadingOrError(snapshot, _refresh);
+          }
+          final rows = snapshot.data ?? const [];
+          if (rows.isEmpty) return _empty(isArabic ? 'لا يوجد مستخدمون.' : 'Aucun utilisateur.');
+          final currentUserId = _client.auth.currentUser?.id;
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              final userId = row['id']?.toString() ?? '';
+              final banned = row['is_banned'] == true;
+              final name = row['full_name']?.toString().trim() ?? '';
+              final email = row['email']?.toString() ?? '';
+              final phone = row['phone']?.toString() ?? '';
+              final reason = row['ban_reason']?.toString() ?? '';
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    child: Icon(banned ? Icons.person_off_outlined : Icons.person_outline),
+                  ),
+                  title: Text(name.isEmpty
+                      ? (isArabic ? 'مستخدم دون اسم' : 'Utilisateur sans nom')
+                      : name),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (email.isNotEmpty) Text(email),
+                      if (phone.isNotEmpty) Text(phone),
+                      Text(banned
+                          ? (isArabic ? 'الحساب موقوف' : 'Compte suspendu')
+                          : (isArabic ? 'الحساب نشط' : 'Compte actif')),
+                      if (banned && reason.isNotEmpty) Text(reason),
+                    ],
+                  ),
+                  isThreeLine: true,
+                  trailing: userId == currentUserId
+                      ? null
+                      : IconButton(
+                          tooltip: banned
+                              ? (isArabic ? 'إلغاء الإيقاف' : 'Réactiver')
+                              : (isArabic ? 'إيقاف الحساب' : 'Suspendre'),
+                          onPressed: _working ? null : () => _confirmAndRun(
+                            title: banned
+                                ? (isArabic ? 'إعادة تفعيل الحساب؟' : 'Réactiver le compte ?')
+                                : (isArabic ? 'إيقاف الحساب؟' : 'Suspendre le compte ?'),
+                            message: banned
+                                ? (isArabic ? 'سيتمكن المستخدم من استعمال ميزات المنصة مجدداً.' : 'L’utilisateur pourra à nouveau utiliser les fonctions de la plateforme.')
+                                : (isArabic ? 'لن يتمكن المستخدم من نشر الإعلانات أو المراسلة أو إرسال طلبات الدفع.' : 'L’utilisateur ne pourra plus publier, envoyer des messages ou soumettre des paiements.'),
+                            actionLabel: banned
+                                ? (isArabic ? 'إعادة التفعيل' : 'Réactiver')
+                                : (isArabic ? 'إيقاف' : 'Suspendre'),
+                            action: () async {
+                              await _client.from('profiles').update({
+                                'is_banned': !banned,
+                                'ban_reason': banned
+                                    ? null
+                                    : (isArabic ? 'مخالفة شروط استخدام المنصة' : 'Violation des conditions d’utilisation'),
+                              }).eq('id', userId);
+                            },
+                          ),
+                          icon: Icon(
+                            banned ? Icons.person_add_alt_1 : Icons.block,
+                            color: banned
+                                ? Theme.of(context).colorScheme.tertiary
+                                : Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                ),
+              );
+            },
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: DefaultTabController(
-          length: 3,
+          length: 4,
           child: Scaffold(
             appBar: AppBar(
               title: Text(isArabic ? 'لوحة الإدارة' : 'Administration'),
@@ -401,11 +487,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   Tab(text: isArabic ? 'الإعلانات' : 'Annonces'),
                   Tab(text: isArabic ? 'البلاغات' : 'Signalements'),
                   Tab(text: isArabic ? 'المدفوعات' : 'Paiements'),
+                  Tab(text: isArabic ? 'المستخدمون' : 'Utilisateurs'),
                 ],
               ),
             ),
             body: TabBarView(
-              children: [_listingsTab(), _reportsTab(), _paymentsTab()],
+              children: [_listingsTab(), _reportsTab(), _paymentsTab(), _usersTab()],
             ),
           ),
         ),
