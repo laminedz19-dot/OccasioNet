@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'feat/occasionet-*'
+      - 'feat/splash-logo-branding'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -38,6 +39,8 @@ jobs:
         run: flutter create --platforms=android,ios,web --project-name occasionet .
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate application launcher icons
+        run: dart run flutter_launcher_icons
       - name: Analyze
         run: flutter analyze
       - name: Test
