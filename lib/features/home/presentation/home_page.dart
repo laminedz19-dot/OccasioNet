@@ -32,6 +32,8 @@ class _HomePageState extends State<HomePage> {
   late Future<List<Map<String, dynamic>>> _ads;
   final TextEditingController _searchController = TextEditingController();
   String? _selectedCategoryId;
+  String? _selectedCondition;
+  String _sortOrder = 'newest';
 
   bool get isArabic => widget.locale.languageCode == 'ar';
   bool get _configured => AppConfig.hasSupabaseConfiguration;
@@ -133,14 +135,34 @@ class _HomePageState extends State<HomePage> {
     List<Map<String, dynamic>> ads,
   ) {
     final query = _searchController.text.trim().toLowerCase();
-    return ads.where((ad) {
+    final visible = ads.where((ad) {
       final categoryMatches = _selectedCategoryId == null ||
           (ad['category_id']?.toString() == _selectedCategoryId);
+      final conditionMatches = _selectedCondition == null ||
+          ad['condition']?.toString() == _selectedCondition;
       final title = (ad['title'] ?? '').toString().toLowerCase();
       final description = (ad['description'] ?? '').toString().toLowerCase();
-      return categoryMatches &&
-          (query.isEmpty || title.contains(query) || description.contains(query));
-    }).toList(growable: false);
+      final category = _adCategoryName(ad).toLowerCase();
+      final searchMatches = query.isEmpty ||
+          title.contains(query) ||
+          description.contains(query) ||
+          category.contains(query);
+      return categoryMatches && conditionMatches && searchMatches;
+    }).toList();
+
+    num priceOf(Map<String, dynamic> ad) =>
+        (ad['price_dzd'] as num?) ?? (ad['price'] as num?) ?? 0;
+    switch (_sortOrder) {
+      case 'price_asc':
+        visible.sort((a, b) => priceOf(a).compareTo(priceOf(b)));
+      case 'price_desc':
+        visible.sort((a, b) => priceOf(b).compareTo(priceOf(a)));
+      default:
+        visible.sort((a, b) => (b['created_at'] ?? '')
+            .toString()
+            .compareTo((a['created_at'] ?? '').toString()));
+    }
+    return visible;
   }
 
   String _categoryName(MarketplaceCategory category) =>
@@ -428,7 +450,53 @@ class _HomePageState extends State<HomePage> {
                           },
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
+                      Text(
+                        isArabic ? 'تصفية حسب الحالة' : 'Filtrer par état',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          _conditionChip(null, isArabic ? 'الكل' : 'Tous'),
+                          _conditionChip('new', isArabic ? 'جديد' : 'Neuf'),
+                          _conditionChip('like_new', isArabic ? 'شبه جديد' : 'Comme neuf'),
+                          _conditionChip('good', isArabic ? 'جيد' : 'Bon état'),
+                          _conditionChip('fair', isArabic ? 'مستعمل' : 'État correct'),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _sortOrder,
+                        decoration: InputDecoration(
+                          labelText: isArabic ? 'ترتيب الإعلانات' : 'Trier les annonces',
+                          prefixIcon: const Icon(Icons.sort),
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'newest',
+                            child: Text(isArabic ? 'الأحدث أولاً' : 'Plus récentes'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'price_asc',
+                            child: Text(isArabic ? 'السعر: من الأقل إلى الأعلى' : 'Prix croissant'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'price_desc',
+                            child: Text(isArabic ? 'السعر: من الأعلى إلى الأقل' : 'Prix décroissant'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => _sortOrder = value);
+                        },
+                      ),
+                      const SizedBox(height: 20),
                       Row(
                         children: [
                           Expanded(
@@ -546,6 +614,14 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _conditionChip(String? value, String label) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _selectedCondition == value,
+      onSelected: (_) => setState(() => _selectedCondition = value),
     );
   }
 
