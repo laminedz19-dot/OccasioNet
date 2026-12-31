@@ -4,9 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/app_config.dart';
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({this.initialSignUp = true, super.key});
+  const AuthPage({this.initialSignUp = true, this.onAuthenticated, super.key});
 
   final bool initialSignUp;
+  final VoidCallback? onAuthenticated;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -101,7 +102,12 @@ class _AuthPageState extends State<AuthPage> {
           password: _passwordController.text,
         );
         if (!mounted) return;
-        Navigator.of(context).pop();
+        final onAuthenticated = widget.onAuthenticated;
+        if (onAuthenticated != null) {
+          onAuthenticated();
+        } else {
+          Navigator.of(context).pop();
+        }
       }
     } on AuthException catch (error) {
       if (mounted) {
