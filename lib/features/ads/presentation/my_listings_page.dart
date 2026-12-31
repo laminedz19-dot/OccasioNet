@@ -120,13 +120,26 @@ class _MyListingsPageState extends State<MyListingsPage> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       if (user == null) return;
-      await Supabase.instance.client
+      final deleted = await Supabase.instance.client
           .from('listings')
           .delete()
           .eq('id', listing['id'].toString())
           .eq('seller_id', user.id)
-          .eq('status', 'draft');
+          .eq('status', 'draft')
+          .select('id')
+          .maybeSingle();
       if (!mounted) return;
+      if (deleted == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isArabic
+                ? 'لم تُحذف المسودة؛ ربما تغيّرت حالتها أو لم تعد تملك صلاحية حذفها.'
+                : 'Brouillon non supprimé : son état a peut-être changé ou vous n’avez plus le droit de le supprimer.'),
+          ),
+        );
+        await _refresh();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isArabic ? 'حُذفت المسودة.' : 'Brouillon supprimé.')),
       );
