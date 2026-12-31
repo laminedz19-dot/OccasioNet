@@ -4,7 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/app_config.dart';
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({super.key});
+  const AuthPage({this.initialSignUp = true, super.key});
+
+  final bool initialSignUp;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -17,7 +19,7 @@ class _AuthPageState extends State<AuthPage> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  bool _isSignUp = true;
+  late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
