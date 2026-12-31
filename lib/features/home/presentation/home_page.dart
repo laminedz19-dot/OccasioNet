@@ -6,6 +6,7 @@ import '../../auth/presentation/auth_page.dart';
 import '../../ads/presentation/create_ad_page.dart';
 import '../../ads/presentation/ad_details_page.dart';
 import '../../favorites/presentation/favorites_page.dart';
+import '../../messaging/presentation/messaging_page.dart';
 import '../../categories/data/category_repository.dart';
 import '../../categories/domain/category.dart';
 import '../../profile/presentation/profile_page.dart';
@@ -99,6 +100,18 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute<void>(
         builder: (_) => signedIn
             ? CreateAdPage(locale: widget.locale)
+            : const AuthPage(),
+      ),
+    );
+  }
+
+  void _openMessages(BuildContext context) {
+    final signedIn = _configured &&
+        Supabase.instance.client.auth.currentUser != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => signedIn
+            ? MessagingPage(locale: widget.locale)
             : const AuthPage(),
       ),
     );
@@ -505,6 +518,7 @@ class _HomePageState extends State<HomePage> {
           onDestinationSelected: (index) {
             if (index == 1) _openFavorites(context);
             if (index == 2) _openCreateAd(context);
+            if (index == 3) _openMessages(context);
             if (index == 4) _openAccount(context);
           },
           destinations: [
