@@ -11,7 +11,7 @@ create policy listings_update_seller_lifecycle
   )
   with check (
     seller_id = (select auth.uid())
-    and status in ('published', 'paused', 'sold')
+    and status in ('draft', 'published', 'paused', 'sold')
   );
 
 create or replace function private.guard_seller_listing_lifecycle()
@@ -59,7 +59,7 @@ begin
     end if;
 
     if old.status = 'published'
-       and new.status not in ('published', 'paused', 'sold') then
+       and new.status not in ('draft', 'published', 'paused', 'sold') then
       raise exception 'Invalid seller listing status transition';
     end if;
 
@@ -80,3 +80,16 @@ create trigger guard_seller_listing_lifecycle_trigger
   before update on public.listings
   for each row
   execute function private.guard_seller_listing_lifecycle();
+
+-- Sellers can reopen a rejected listing as a draft for correction and resubmission.
+drop policy if exists listings_update_seller_rejected_to_draft on public.listings;
+create policy listings_update_seller_rejected_to_draft
+  on public.listings for update to authenticated
+  using (
+    seller_id = (select auth.uid())
+    and status = 'rejected'
+  )
+  with check (
+    seller_id = (select auth.uid())
+    and status = 'draft'
+  );
