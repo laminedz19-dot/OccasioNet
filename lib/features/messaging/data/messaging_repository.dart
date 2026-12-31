@@ -93,13 +93,11 @@ class MessagingRepository {
   }
 
   Future<bool> hasReviewedListing(String listingId) async {
-    final row = await _client
-        .from('listing_reviews')
-        .select('listing_id')
-        .eq('listing_id', listingId)
-        .eq('reviewer_id', _userId)
-        .maybeSingle();
-    return row != null;
+    final result = await _client.rpc(
+      'has_current_user_reviewed_listing',
+      params: {'p_listing_id': listingId},
+    );
+    return result == true;
   }
 
   Future<void> submitSellerReview({
