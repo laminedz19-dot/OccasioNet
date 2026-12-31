@@ -34,7 +34,7 @@ class MessagingRepository {
 
     final existing = await _client
         .from('listing_conversations')
-        .select('listing_id')
+        .select('id')
         .eq('listing_id', listingId)
         .eq('buyer_id', userId)
         .maybeSingle();
@@ -67,11 +67,20 @@ class MessagingRepository {
   Future<List<Map<String, dynamic>>> getMessages(String conversationId) async {
     final rows = await _client
         .from('listing_messages')
-        .select('id,sender_id,body,created_at')
+        .select('id,sender_id,body,created_at,read_at')
         .eq('conversation_id', conversationId)
         .order('created_at', ascending: false)
         .limit(200);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList().reversed.toList();
+  }
+
+  Future<void> markConversationRead(String conversationId) async {
+    await _client
+        .from('listing_messages')
+        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', _userId)
+        .isFilter('read_at', null);
   }
 
   Future<Map<String, dynamic>?> getReviewContext(String conversationId) async {
@@ -86,7 +95,7 @@ class MessagingRepository {
   Future<bool> hasReviewedListing(String listingId) async {
     final row = await _client
         .from('listing_reviews')
-        .select('id')
+        .select('listing_id')
         .eq('listing_id', listingId)
         .eq('reviewer_id', _userId)
         .maybeSingle();
