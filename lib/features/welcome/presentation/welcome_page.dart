@@ -34,7 +34,10 @@ class WelcomePage extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => AuthPage(
           initialSignUp: signUp,
-          onAuthenticated: () => _openHome(context),
+          onAuthenticated: () {
+            Navigator.of(context).pop();
+            _openHome(context);
+          },
         ),
       ),
     );
