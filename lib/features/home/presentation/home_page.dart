@@ -41,6 +41,8 @@ class _HomePageState extends State<HomePage> {
   String? _selectedCategoryId;
   String? _selectedCondition;
   String _sortOrder = 'newest';
+  bool _hasMoreAds = true;
+  bool _loadingMoreAds = false;
 
   bool get isArabic => widget.locale.languageCode == 'ar';
   bool get _configured => AppConfig.hasSupabaseConfiguration;
@@ -58,6 +60,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _reload() {
+    _hasMoreAds = true;
     if (!_configured) {
       _categories = Future.value(const []);
       _ads = Future.value(const []);
@@ -80,7 +83,42 @@ class _HomePageState extends State<HomePage> {
         .eq('status', 'published')
         .order('created_at', ascending: false)
         .limit(60);
+    _hasMoreAds = rows.length == 60;
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _loadMoreAds() async {
+    if (_loadingMoreAds || !_hasMoreAds || !_configured) return;
+    setState(() => _loadingMoreAds = true);
+    try {
+      final current = await _ads;
+      final client = Supabase.instance.client;
+      final start = current.length;
+      final rows = await client
+          .from('listings')
+          .select(
+            'id,category_id,wilaya_code,commune_id,title,description,price_dzd,price,condition,created_at,'
+            'image_urls,categories(name_ar,name_fr)',
+          )
+          .eq('status', 'published')
+          .order('created_at', ascending: false)
+          .range(start, start + 59);
+      final next = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      if (!mounted) return;
+      setState(() {
+        _ads = Future.value([...current, ...next]);
+        _hasMoreAds = next.length == 60;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر تحميل المزيد من الإعلانات. حاول مجدداً.'
+            : 'Impossible de charger plus d’annonces. Réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingMoreAds = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -696,6 +734,27 @@ class _HomePageState extends State<HomePage> {
                   },
                 ),
               ),
+              if (_hasMoreAds)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Center(
+                      child: OutlinedButton.icon(
+                        onPressed: _loadingMoreAds ? null : _loadMoreAds,
+                        icon: _loadingMoreAds
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.expand_more),
+                        label: Text(_loadingMoreAds
+                            ? (isArabic ? 'جارٍ التحميل...' : 'Chargement...')
+                            : (isArabic ? 'تحميل المزيد' : 'Charger plus')),
+                      ),
+                    ),
+                  ),
+                ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
