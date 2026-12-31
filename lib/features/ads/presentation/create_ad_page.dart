@@ -227,7 +227,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
 
     setState(() => _saving = true);
     try {
-      final price = int.parse(_price.text.trim().replaceAll(',', '.').split('.').first);
+      final price = int.parse(_price.text.trim());
       final listingData = <String, dynamic>{
         'seller_id': user.id,
         'category_id': int.parse(_categoryId!),
