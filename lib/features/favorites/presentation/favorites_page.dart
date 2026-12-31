@@ -168,8 +168,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
               future: _favorites,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const ListView(
-                    physics: AlwaysScrollableScrollPhysics(),
+                  return ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       SizedBox(height: 260),
                       Center(child: CircularProgressIndicator()),
