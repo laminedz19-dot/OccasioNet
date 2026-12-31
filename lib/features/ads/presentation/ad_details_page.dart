@@ -160,7 +160,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: selectedReason,
+                initialValue: selectedReason,
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: isArabic ? 'سبب البلاغ' : 'Motif',
