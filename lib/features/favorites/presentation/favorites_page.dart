@@ -171,8 +171,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
                   return ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      SizedBox(height: 260),
-                      Center(child: CircularProgressIndicator()),
+                      const SizedBox(height: 260),
+                      const Center(child: CircularProgressIndicator()),
                     ],
                   );
                 }
