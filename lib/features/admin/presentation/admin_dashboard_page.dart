@@ -41,19 +41,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         .order('created_at', ascending: false)
         .limit(100)
         .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
-    _payments = _client
-        .from('payment_requests')
-        .select('id,user_id,amount_dzd,payment_method,transaction_reference,user_note,status,created_at,profiles(full_name,email)')
-        .eq('status', 'pending')
-        .order('created_at', ascending: false)
-        .limit(100)
-        .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+    _payments = _loadPayments();
     _users = _client
         .from('profiles')
         .select('id,email,full_name,phone,is_banned,ban_reason,created_at')
         .order('created_at', ascending: false)
         .limit(200)
         .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPayments() async {
+    final rows = await _client
+        .from('payment_requests')
+        .select('id,user_id,amount_dzd,payment_method,transaction_reference,user_note,status,created_at')
+        .eq('status', 'pending')
+        .order('created_at', ascending: false)
+        .limit(100);
+    final items = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    final userIds = items
+        .map((row) => row['user_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (userIds.isEmpty) return items;
+
+    final profiles = await _client
+        .from('profiles')
+        .select('id,full_name,email')
+        .inFilter('id', userIds);
+    final profileById = {
+      for (final profile in profiles)
+        profile['id'].toString(): Map<String, dynamic>.from(profile),
+    };
+    return items.map((row) {
+      return {
+        ...row,
+        'profile': profileById[row['user_id']?.toString()],
+      };
+    }).toList();
   }
 
   Future<void> _refresh() async {
@@ -325,7 +350,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             itemCount: rows.length,
             itemBuilder: (context, index) {
               final row = rows[index];
-              final profile = row['profiles'];
+              final profile = row['profile'];
               final name = profile is Map ? profile['full_name']?.toString() : null;
               final reference = row['transaction_reference']?.toString() ?? '';
               return Card(
