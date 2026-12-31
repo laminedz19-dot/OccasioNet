@@ -14,8 +14,10 @@ class MessagingRepository {
   Future<List<Map<String, dynamic>>> getConversations() async {
     final rows = await _client
         .from('listing_conversations')
-        .select('id,listing_id,buyer_id,seller_id,created_at,listings(title)')
+        .select('id,listing_id,buyer_id,seller_id,created_at,listings(title),listing_messages(body,created_at,sender_id)')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
+        .order('created_at', referencedTable: 'listing_messages', ascending: false)
+        .limit(1, referencedTable: 'listing_messages')
         .order('created_at', ascending: false)
         .limit(100);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
