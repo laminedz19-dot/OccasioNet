@@ -122,6 +122,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
+  String _notificationTitle(String? type, String? fallback) {
+    if (isArabic) return fallback ?? 'إشعار';
+    switch (type) {
+      case 'new_message':
+        return 'Nouveau message';
+      case 'listing_published':
+        return 'Votre annonce est publiée';
+      case 'listing_rejected':
+        return 'Votre annonce doit être modifiée';
+      case 'listing_hidden':
+        return 'Votre annonce a été masquée';
+      case 'listing_sold':
+        return 'Statut de votre annonce mis à jour';
+      case 'listing_paused':
+        return 'Votre annonce a été mise en pause';
+      default:
+        return 'Notification';
+    }
+  }
+
   IconData _icon(String? type) {
     switch (type) {
       case 'new_message':
@@ -133,6 +153,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
         return Icons.warning_amber_outlined;
       case 'listing_sold':
         return Icons.sell_outlined;
+      case 'listing_paused':
+        return Icons.pause_circle_outline;
       default:
         return Icons.notifications_outlined;
     }
@@ -226,7 +248,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           ),
                         ),
                         title: Text(
-                          item['title']?.toString() ?? '',
+                          _notificationTitle(item['type']?.toString(), item['title']?.toString()),
                           style: TextStyle(
                             fontWeight: unread ? FontWeight.w800 : FontWeight.w500,
                           ),
