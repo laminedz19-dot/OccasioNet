@@ -231,6 +231,22 @@ class _MyListingsPageState extends State<MyListingsPage> {
                         _dateLabel(listing['created_at']),
                         style: theme.textTheme.bodySmall,
                       ),
+                      if (rawImages is List && rawImages.isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.photo_library_outlined,
+                              size: 14,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              rawImages.length.toString(),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                   if (status == 'published')
