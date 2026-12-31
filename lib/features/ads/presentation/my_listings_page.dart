@@ -349,6 +349,16 @@ class _MyListingsPageState extends State<MyListingsPage> {
                         isArabic ? 'لم تنشر أو تحفظ أي إعلان بعد.' : 'Vous n’avez pas encore d’annonce.',
                         textAlign: TextAlign.center,
                       ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CreateAdPage(locale: widget.locale),
+                          ),
+                        ).then((_) => _refresh()),
+                        icon: const Icon(Icons.add),
+                        label: Text(isArabic ? 'إضافة إعلان' : 'Ajouter une annonce'),
+                      ),
                     ],
                   ),
                 ),
@@ -367,6 +377,7 @@ class _MyListingsPageState extends State<MyListingsPage> {
               'rejected': isArabic ? 'مرفوضة' : 'Refusées',
               'sold': isArabic ? 'مباعة' : 'Vendues',
               'paused': isArabic ? 'متوقفة' : 'En pause',
+              'hidden_by_admin': isArabic ? 'مخفية إدارياً' : 'Masquées',
             };
             return RefreshIndicator(
               onRefresh: _refresh,
