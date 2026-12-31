@@ -55,8 +55,8 @@ create policy listing_conversations_insert_buyer
     and exists (
       select 1
       from public.listings l
-      where l.id = listing_id
-        and l.seller_id = seller_id
+      where l.id = listing_conversations.listing_id
+        and l.seller_id = listing_conversations.seller_id
         and l.status = 'published'
     )
   );
