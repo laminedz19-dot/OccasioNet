@@ -170,11 +170,14 @@ begin
     when 'rejected' then 'تم رفض طلب الدفع'
     else 'تحديث طلب الدفع'
   end;
-  v_body := case new.status
-    when 'approved' then 'تمت الموافقة على طلبك بقيمة ' || new.amount_dzd::text || ' دج.'
-    when 'rejected' then coalesce(nullif(new.rejection_reason, ''), 'يرجى مراجعة إثبات الدفع.')
-    else 'تم تحديث حالة طلب الدفع.'
-  end;
+  v_body := left(
+    case new.status
+      when 'approved' then 'تمت الموافقة على طلبك بقيمة ' || new.amount_dzd::text || ' دج.'
+      when 'rejected' then coalesce(nullif(new.rejection_reason, ''), 'يرجى مراجعة إثبات الدفع.')
+      else 'تم تحديث حالة طلب الدفع.'
+    end,
+    500
+  );
 
   insert into public.user_notifications (user_id, type, title, body, data)
   values (
