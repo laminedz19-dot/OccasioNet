@@ -41,8 +41,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     final date = DateTime.tryParse(value?.toString() ?? '');
     if (date == null) return '';
     final local = date.toLocal();
-    return '\${local.day.toString().padLeft(2, '0')}/'
-        '\${local.month.toString().padLeft(2, '0')}/\${local.year}';
+    return local.day.toString().padLeft(2, '0') + '/' +
+        local.month.toString().padLeft(2, '0') + '/' + local.year.toString();
   }
 
   Widget _content(Map<String, dynamic> ad) {
@@ -95,7 +95,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
         if (imageUrls.length > 1) ...[
           const SizedBox(height: 8),
           Text(
-            isArabic ? 'اسحب للتنقل بين الصور (\${imageUrls.length})' : 'Faites glisser pour parcourir les photos (\${imageUrls.length})',
+            isArabic ? 'اسحب للتنقل بين الصور (' + imageUrls.length.toString() + ')' : 'Faites glisser pour parcourir les photos (' + imageUrls.length.toString() + ')',
             textAlign: TextAlign.center, style: theme.textTheme.bodySmall,
           ),
         ],
@@ -103,7 +103,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
         Text(ad['title']?.toString() ?? '',
           style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
-        Text('\$price دج',
+        Text(price + ' دج',
           style: theme.textTheme.headlineMedium?.copyWith(
             color: theme.colorScheme.primary, fontWeight: FontWeight.w900)),
         const SizedBox(height: 16),
