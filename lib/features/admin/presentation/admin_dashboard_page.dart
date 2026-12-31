@@ -53,7 +53,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<List<Map<String, dynamic>>> _loadPayments() async {
     final rows = await _client
         .from('payment_requests')
-        .select('id,user_id,amount_dzd,payment_method,transaction_reference,user_note,status,created_at')
+        .select('id,user_id,amount_dzd,payment_method,transaction_reference,user_note,receipt_storage_path,status,created_at')
         .eq('status', 'pending')
         .order('created_at', ascending: false)
         .limit(100);
@@ -73,12 +73,25 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       for (final profile in profiles)
         profile['id'].toString(): Map<String, dynamic>.from(profile),
     };
-    return items.map((row) {
+    final enriched = await Future.wait(items.map((row) async {
+      String? receiptUrl;
+      final path = row['receipt_storage_path']?.toString() ?? '';
+      if (path.isNotEmpty) {
+        try {
+          receiptUrl = await _client.storage
+              .from('payment-proofs')
+              .createSignedUrl(path, 300);
+        } catch (_) {
+          receiptUrl = null;
+        }
+      }
       return {
         ...row,
         'profile': profileById[row['user_id']?.toString()],
+        'receipt_url': receiptUrl,
       };
-    }).toList();
+    }));
+    return enriched;
   }
 
   Future<void> _refresh() async {
@@ -365,6 +378,29 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       Text('${row['amount_dzd']} دج · ${row['payment_method']} · ${_date(row['created_at'])}'),
                       if (reference.isNotEmpty) Text('${isArabic ? 'مرجع العملية' : 'Référence'}: $reference'),
                       if ((row['user_note']?.toString() ?? '').isNotEmpty) Text(row['user_note'].toString()),
+                      if ((row['receipt_url']?.toString() ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          isArabic ? 'صورة إثبات الدفع' : 'Justificatif de paiement',
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            row['receipt_url'].toString(),
+                            height: 180,
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Text(isArabic
+                                  ? 'تعذر تحميل صورة الإيصال.'
+                                  : 'Impossible de charger le reçu.'),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
