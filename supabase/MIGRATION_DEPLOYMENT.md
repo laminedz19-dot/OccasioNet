@@ -41,3 +41,7 @@ This list is a proposed order, not an authorization to deploy.
 6. Only then apply the approved migrations to the production project.
 
 No migration in this repository has been applied to the hosted Supabase project by this work.
+
+## Additional release security setting
+
+The Supabase security advisor also reports that leaked-password protection is disabled. Enable Supabase Auth's leaked-password protection before public release. This is a hosted Auth configuration setting, not a database migration, and has intentionally not been changed by this repository work.
