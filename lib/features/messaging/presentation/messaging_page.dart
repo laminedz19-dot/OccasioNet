@@ -146,10 +146,12 @@ class _MessagingPageState extends State<MessagingPage> {
                         ? (latest['body'] ?? '').toString()
                         : (isArabic ? 'ابدأ المحادثة الآن' : 'Démarrer la discussion');
                     final rawDate = latest is Map ? latest['created_at'] : null;
-                    final dateLabel = rawDate == null
+                    final parsedDate = rawDate == null
+                        ? null
+                        : DateTime.tryParse(rawDate.toString());
+                    final dateLabel = parsedDate == null
                         ? ''
-                        : DateFormat('dd/MM HH:mm')
-                            .format(DateTime.parse(rawDate.toString()).toLocal());
+                        : DateFormat('dd/MM HH:mm').format(parsedDate.toLocal());
                     return Card(
                       child: ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.chat_outlined)),
