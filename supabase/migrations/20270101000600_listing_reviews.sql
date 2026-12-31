@@ -24,6 +24,25 @@ grant select (listing_id, seller_id, rating, comment, created_at)
 grant insert (listing_id, reviewer_id, seller_id, rating, comment)
   on public.listing_reviews to authenticated;
 
+
+-- Conversation participants may read a sold listing's non-public status
+-- so the buyer can unlock the one-time review action in the chat.
+drop policy if exists listings_select_sold_conversation_participants on public.listings;
+create policy listings_select_sold_conversation_participants
+  on public.listings for select to authenticated
+  using (
+    status = 'sold'
+    and exists (
+      select 1
+      from public.listing_conversations c
+      where c.listing_id = listings.id
+        and (
+          c.buyer_id = (select auth.uid())
+          or c.seller_id = (select auth.uid())
+        )
+    )
+  );
+
 drop policy if exists listing_reviews_public_read on public.listing_reviews;
 create policy listing_reviews_public_read
   on public.listing_reviews for select to anon, authenticated
