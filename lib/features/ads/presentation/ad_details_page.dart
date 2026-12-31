@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../auth/presentation/auth_page.dart';
+import '../../favorites/data/favorites_repository.dart';
+
 class AdDetailsPage extends StatefulWidget {
   const AdDetailsPage({required this.adId, required this.locale, super.key});
   final String adId;
@@ -11,12 +14,15 @@ class AdDetailsPage extends StatefulWidget {
 
 class _AdDetailsPageState extends State<AdDetailsPage> {
   late Future<Map<String, dynamic>?> _ad;
+  bool _isFavorite = false;
+  bool _favoriteLoading = false;
   bool get isArabic => widget.locale.languageCode == 'ar';
 
   @override
   void initState() {
     super.initState();
     _ad = _loadAd();
+    _loadFavoriteState();
   }
 
   Future<Map<String, dynamic>?> _loadAd() async {
@@ -26,6 +32,58 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
       'communes(name_ar,name_latin)',
     ).eq('id', widget.adId).eq('status', 'published').maybeSingle();
     return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  Future<void> _loadFavoriteState() async {
+    if (Supabase.instance.client.auth.currentUser == null) return;
+    try {
+      final saved = await FavoritesRepository(Supabase.instance.client)
+          .isFavorite(widget.adId);
+      if (mounted) setState(() => _isFavorite = saved);
+    } catch (_) {
+      // Favorites are optional; the listing details remain available.
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentUser == null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AuthPage()),
+      );
+      await _loadFavoriteState();
+      return;
+    }
+    if (_favoriteLoading) return;
+    setState(() => _favoriteLoading = true);
+    try {
+      final repository = FavoritesRepository(client);
+      if (_isFavorite) {
+        await repository.removeFavorite(widget.adId);
+      } else {
+        await repository.addFavorite(widget.adId);
+      }
+      if (!mounted) return;
+      setState(() => _isFavorite = !_isFavorite);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isArabic
+              ? (_isFavorite ? 'أُضيف الإعلان إلى المفضلة.' : 'أُزيل الإعلان من المفضلة.')
+              : (_isFavorite ? 'Annonce ajoutée aux favoris.' : 'Annonce retirée des favoris.')),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isArabic
+              ? 'تعذر تحديث المفضلة. حاول مجدداً.'
+              : 'Impossible de mettre à jour les favoris. Réessayez.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _favoriteLoading = false);
+    }
   }
 
   String _nestedName(dynamic value, String key) =>
@@ -145,7 +203,24 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
   Widget build(BuildContext context) => Directionality(
     textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
     child: Scaffold(
-      appBar: AppBar(title: Text(isArabic ? 'تفاصيل الإعلان' : 'Détails de l’annonce')),
+      appBar: AppBar(
+        title: Text(isArabic ? 'تفاصيل الإعلان' : 'Détails de l’annonce'),
+        actions: [
+          IconButton(
+            tooltip: isArabic
+                ? (_isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة')
+                : (_isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'),
+            onPressed: _favoriteLoading ? null : _toggleFavorite,
+            icon: _favoriteLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
+          ),
+        ],
+      ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _ad,
         builder: (context, snapshot) {

@@ -21,4 +21,14 @@ void main() {
 
     expect(find.text('رقم الهاتف إجباري.'), findsOneWidget);
   });
+  testWidgets('favorites destination requires an account', (tester) async {
+    await tester.pumpWidget(const OccasionetApp());
+
+    await tester.tap(find.text('المفضلة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('حساب OccasioNet'), findsOneWidget);
+    expect(find.text('أنشئ حسابك'), findsOneWidget);
+  });
+
 }
