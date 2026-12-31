@@ -5,6 +5,7 @@ import '../../auth/presentation/auth_page.dart';
 import '../../favorites/data/favorites_repository.dart';
 import '../../messaging/data/messaging_repository.dart';
 import '../../messaging/presentation/chat_page.dart';
+import '../../profile/presentation/public_seller_page.dart';
 
 class AdDetailsPage extends StatefulWidget {
   const AdDetailsPage({required this.adId, required this.locale, super.key});
@@ -263,6 +264,28 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
           title: Text([commune, wilaya].where((part) => part.isNotEmpty).join('، ')),
         )),
         const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () {
+            final sellerId = ad['seller_id']?.toString();
+            if (sellerId == null || sellerId.isEmpty) return;
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PublicSellerPage(
+                  sellerId: sellerId,
+                  locale: widget.locale,
+                  onAdTap: (listingId) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AdDetailsPage(adId: listingId, locale: widget.locale),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.storefront_outlined),
+          label: Text(isArabic ? 'عرض ملف البائع وإعلاناته' : 'Voir le vendeur et ses annonces'),
+        ),
+        const SizedBox(height: 8),
         if (ad['seller_id']?.toString() != Supabase.instance.client.auth.currentUser?.id)
           FilledButton.icon(
             onPressed: () => _messageSeller(ad),
