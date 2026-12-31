@@ -31,4 +31,13 @@ void main() {
     expect(find.text('أنشئ حسابك'), findsOneWidget);
   });
 
+  testWidgets('messages destination requires an account', (tester) async {
+    await tester.pumpWidget(const OccasionetApp());
+
+    await tester.tap(find.text('الرسائل'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('حساب OccasioNet'), findsOneWidget);
+    expect(find.text('أنشئ حسابك'), findsOneWidget);
+  });
 }
