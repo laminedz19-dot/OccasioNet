@@ -1,0 +1,50 @@
+-- Buyer reviews for completed marketplace transactions.
+-- Staged for review only; not applied to hosted Supabase.
+create table if not exists public.listing_reviews (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  reviewer_id uuid not null references auth.users(id) on delete cascade,
+  seller_id uuid not null references auth.users(id) on delete cascade,
+  rating smallint not null check (rating between 1 and 5),
+  comment text check (comment is null or char_length(btrim(comment)) <= 500),
+  created_at timestamptz not null default now(),
+  constraint listing_reviews_one_per_buyer unique (listing_id, reviewer_id),
+  constraint listing_reviews_not_self check (reviewer_id <> seller_id)
+);
+
+create index if not exists listing_reviews_seller_created_idx
+  on public.listing_reviews (seller_id, created_at desc);
+create index if not exists listing_reviews_listing_idx
+  on public.listing_reviews (listing_id);
+
+alter table public.listing_reviews enable row level security;
+revoke all on public.listing_reviews from anon, authenticated;
+grant select on public.listing_reviews to anon, authenticated;
+grant insert on public.listing_reviews to authenticated;
+
+drop policy if exists listing_reviews_public_read on public.listing_reviews;
+create policy listing_reviews_public_read
+  on public.listing_reviews for select to anon, authenticated
+  using (true);
+
+drop policy if exists listing_reviews_buyer_insert_after_sale on public.listing_reviews;
+create policy listing_reviews_buyer_insert_after_sale
+  on public.listing_reviews for insert to authenticated
+  with check (
+    reviewer_id = (select auth.uid())
+    and reviewer_id <> seller_id
+    and exists (
+      select 1
+      from public.listings l
+      where l.id = listing_reviews.listing_id
+        and l.seller_id = listing_reviews.seller_id
+        and l.status = 'sold'
+    )
+    and exists (
+      select 1
+      from public.listing_conversations c
+      where c.listing_id = listing_reviews.listing_id
+        and c.buyer_id = (select auth.uid())
+        and c.seller_id = listing_reviews.seller_id
+    )
+  );
