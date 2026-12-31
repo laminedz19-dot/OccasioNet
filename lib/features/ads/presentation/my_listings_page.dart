@@ -1,0 +1,353 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../ads/presentation/ad_details_page.dart';
+
+class MyListingsPage extends StatefulWidget {
+  const MyListingsPage({required this.locale, super.key});
+
+  final Locale locale;
+
+  @override
+  State<MyListingsPage> createState() => _MyListingsPageState();
+}
+
+class _MyListingsPageState extends State<MyListingsPage> {
+  late Future<List<Map<String, dynamic>>> _listings;
+  bool _deleting = false;
+
+  bool get isArabic => widget.locale.languageCode == 'ar';
+
+  @override
+  void initState() {
+    super.initState();
+    _listings = _loadListings();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadListings() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return const [];
+    final rows = await client
+        .from('listings')
+        .select('id,title,price_dzd,price,status,created_at,image_urls')
+        .eq('seller_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _refresh() async {
+    final next = _loadListings();
+    setState(() => _listings = next);
+    try {
+      await next;
+    } catch (_) {
+      // The FutureBuilder displays the retry state.
+    }
+  }
+
+  String _statusLabel(String status) {
+    const ar = {
+      'draft': 'مسودة',
+      'published': 'منشور',
+      'rejected': 'مرفوض',
+      'sold': 'مباع',
+      'paused': 'متوقف',
+      'hidden_by_admin': 'مخفي من الإدارة',
+    };
+    const fr = {
+      'draft': 'Brouillon',
+      'published': 'Publié',
+      'rejected': 'Refusé',
+      'sold': 'Vendu',
+      'paused': 'En pause',
+      'hidden_by_admin': 'Masqué par admin',
+    };
+    return (isArabic ? ar : fr)[status] ??
+        (isArabic ? 'حالة: $status' : 'Statut : $status');
+  }
+
+  Color _statusColor(String status, ColorScheme colors) {
+    switch (status) {
+      case 'published':
+        return colors.primary;
+      case 'rejected':
+      case 'hidden_by_admin':
+        return colors.error;
+      case 'sold':
+        return colors.tertiary;
+      default:
+        return colors.secondary;
+    }
+  }
+
+  String _dateLabel(dynamic raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    return '$day/$month/${local.year}';
+  }
+
+  Future<void> _deleteDraft(Map<String, dynamic> listing) async {
+    if (_deleting || listing['status'] != 'draft') return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isArabic ? 'حذف المسودة؟' : 'Supprimer le brouillon ?'),
+        content: Text(isArabic
+            ? 'سيُحذف هذا الإعلان نهائياً. لا يمكن التراجع عن العملية.'
+            : 'Cette annonce sera supprimée définitivement. Cette action est irréversible.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(isArabic ? 'إلغاء' : 'Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(isArabic ? 'حذف' : 'Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      await Supabase.instance.client
+          .from('listings')
+          .delete()
+          .eq('id', listing['id'].toString())
+          .eq('seller_id', user.id)
+          .eq('status', 'draft');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic ? 'حُذفت المسودة.' : 'Brouillon supprimé.')),
+      );
+      await _refresh();
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر الحذف: ${error.message}'
+            : 'Suppression impossible : ${error.message}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر حذف المسودة. حاول مجدداً.'
+            : 'Impossible de supprimer le brouillon. Réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  Widget _listingCard(Map<String, dynamic> listing) {
+    final theme = Theme.of(context);
+    final status = listing['status']?.toString() ?? 'unknown';
+    final rawImages = listing['image_urls'];
+    final imageUrl = rawImages is List && rawImages.isNotEmpty
+        ? rawImages.first?.toString()
+        : null;
+    final price = (listing['price_dzd'] as num?) ??
+        (listing['price'] as num?) ??
+        0;
+    final id = listing['id']?.toString() ?? '';
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 84,
+                height: 84,
+                child: imageUrl == null || imageUrl.isEmpty
+                    ? Container(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        child: const Icon(Icons.image_outlined, size: 32),
+                      )
+                    : Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          child: const Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    listing['title']?.toString() ?? '',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    '${price.toStringAsFixed(0)} دج',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Chip(
+                        label: Text(_statusLabel(status)),
+                        visualDensity: VisualDensity.compact,
+                        labelStyle: TextStyle(
+                          color: _statusColor(status, theme.colorScheme),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        side: BorderSide(
+                          color: _statusColor(status, theme.colorScheme).withValues(alpha: .45),
+                        ),
+                      ),
+                      Text(
+                        _dateLabel(listing['created_at']),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  if (status == 'published')
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: id.isEmpty
+                            ? null
+                            : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => AdDetailsPage(
+                                      adId: id,
+                                      locale: widget.locale,
+                                    ),
+                                  ),
+                                ),
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: Text(isArabic ? 'عرض الإعلان' : 'Voir l’annonce'),
+                      ),
+                    ),
+                  if (status == 'draft')
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _deleting ? null : () => _deleteDraft(listing),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: Text(isArabic ? 'حذف المسودة' : 'Supprimer le brouillon'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isArabic ? 'إعلاناتي' : 'Mes annonces'),
+          actions: [
+            IconButton(
+              tooltip: isArabic ? 'تحديث' : 'Actualiser',
+              onPressed: _deleting ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _listings,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 42),
+                      const SizedBox(height: 12),
+                      Text(
+                        isArabic
+                            ? 'تعذر تحميل إعلاناتك. تحقق من الاتصال ثم أعد المحاولة.'
+                            : 'Impossible de charger vos annonces. Vérifiez la connexion.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _refresh,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(isArabic ? 'إعادة المحاولة' : 'Réessayer'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            final listings = snapshot.data ?? const [];
+            if (listings.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.inventory_2_outlined, size: 48),
+                      const SizedBox(height: 12),
+                      Text(
+                        isArabic ? 'لم تنشر أو تحفظ أي إعلان بعد.' : 'Vous n’avez pas encore d’annonce.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: listings.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => _listingCard(listings[index]),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
