@@ -19,6 +19,21 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: 5.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/occasionet_logo.jpg
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  web:
+    generate: true
+    image_path: assets/images/occasionet_logo.jpg
+    background_color: "#063B9A"
+    theme_color: "#063B9A"
+  image_path: assets/images/occasionet_logo.jpg
+  min_sdk_android: 21
+
