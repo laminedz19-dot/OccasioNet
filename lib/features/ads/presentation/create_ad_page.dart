@@ -168,18 +168,18 @@ class _CreateAdPageState extends State<CreateAdPage> {
     setState(() => _selectedImages.removeAt(index));
   }
 
-  Future<void> _uploadSelectedImages({
-    required String adId,
+  Future<List<String>> _uploadSelectedImages({
+    required String listingId,
     required String userId,
   }) async {
-    if (_selectedImages.isEmpty) return;
+    if (_selectedImages.isEmpty) return const [];
     final storage = _client.storage.from('ad-images');
     final uploadedPaths = <String>[];
-    final metadata = <Map<String, dynamic>>[];
+    final publicUrls = <String>[];
     try {
       for (var i = 0; i < _selectedImages.length; i++) {
         final image = _selectedImages[i];
-        final path = '$userId/$adId/${DateTime.now().microsecondsSinceEpoch}_$i.${image.extension}';
+        final path = '$userId/$listingId/${DateTime.now().microsecondsSinceEpoch}_$i.${image.extension}';
         await storage.uploadBinary(
           path,
           image.bytes,
@@ -190,20 +190,15 @@ class _CreateAdPageState extends State<CreateAdPage> {
           ),
         );
         uploadedPaths.add(path);
-        metadata.add({
-          'ad_id': adId,
-          'owner_id': userId,
-          'storage_path': path,
-          'sort_order': i,
-        });
+        publicUrls.add(storage.getPublicUrl(path));
       }
-      await _client.from('ad_images').insert(metadata);
+      return publicUrls;
     } catch (_) {
       if (uploadedPaths.isNotEmpty) {
         try {
           await storage.remove(uploadedPaths);
         } catch (_) {
-          // Keep the original upload/database error for the user.
+          // Preserve the original upload error.
         }
       }
       rethrow;
@@ -212,7 +207,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
 
   Future<void> _saveDraft() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedImages.isEmpty) {
+    if (_selectedImages.isEmpty && _draftAdId == null) {
       _showMessage(isArabic ? 'أضف صورة واحدة على الأقل للإعلان.' : 'Ajoutez au moins une photo à l’annonce.');
       return;
     }
@@ -232,31 +227,49 @@ class _CreateAdPageState extends State<CreateAdPage> {
 
     setState(() => _saving = true);
     try {
-      final price = double.parse(_price.text.trim().replaceAll(',', '.'));
+      final price = int.parse(_price.text.trim().replaceAll(',', '.').split('.').first);
+      final listingData = <String, dynamic>{
+        'seller_id': user.id,
+        'category_id': int.parse(_categoryId!),
+        'wilaya_code': int.parse(_wilayaCode!),
+        'commune_id': int.parse(_communeId!),
+        'title': _title.text.trim(),
+        'description': _description.text.trim(),
+        'price': price,
+        'price_dzd': price,
+        'condition': _condition,
+        'status': 'draft',
+      };
       if (_draftAdId == null) {
-        _draftAdId = (await _client.from('ads').insert({
-          'owner_id': user.id,
-          'category_id': _categoryId,
-          'wilaya_code': _wilayaCode,
-          'commune_id': _communeId,
-          'title': _title.text.trim(),
-          'description': _description.text.trim(),
-          'price_dzd': price,
-          'condition': _condition,
-          'status': 'draft',
-        }).select('id').single())['id'] as String;
+        final row = await _client
+            .from('listings')
+            .insert(listingData)
+            .select('id')
+            .single();
+        _draftAdId = row['id'] as String;
       } else {
-        await _client.from('ads').update({
-          'category_id': _categoryId,
-          'wilaya_code': _wilayaCode,
-          'commune_id': _communeId,
-          'title': _title.text.trim(),
-          'description': _description.text.trim(),
-          'price_dzd': price,
-          'condition': _condition,
-        }).eq('id', _draftAdId!).eq('owner_id', user.id);
+        listingData.remove('seller_id');
+        await _client
+            .from('listings')
+            .update(listingData)
+            .eq('id', _draftAdId!)
+            .eq('seller_id', user.id)
+            .eq('status', 'draft');
       }
-      await _uploadSelectedImages(adId: _draftAdId!, userId: user.id);
+
+      if (_selectedImages.isNotEmpty) {
+        final imageUrls = await _uploadSelectedImages(
+          listingId: _draftAdId!,
+          userId: user.id,
+        );
+        await _client
+            .from('listings')
+            .update({'image_urls': imageUrls})
+            .eq('id', _draftAdId!)
+            .eq('seller_id', user.id)
+            .eq('status', 'draft');
+      }
+
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -264,8 +277,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
           icon: const Icon(Icons.check_circle_outline),
           title: Text(isArabic ? 'تم حفظ المسودة' : 'Brouillon enregistré'),
           content: Text(isArabic
-              ? 'حُفظ إعلانك كمسودة مع الصور. لم يُنشر بعد؛ يمكنك متابعة إجراءات الدفع بعد ذلك.'
-              : 'Votre annonce et ses photos sont enregistrées comme brouillon. Elle n’est pas publiée ; vous pourrez ensuite soumettre le paiement CCP ou BaridiMob.'),
+              ? 'حُفظ إعلانك وصوره كمسودة في حسابك. لن يظهر للناس قبل استكمال إجراءات الدفع ومراجعة الإدارة.'
+              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront pas visibles avant le paiement et la validation administrative.'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -276,19 +289,15 @@ class _CreateAdPageState extends State<CreateAdPage> {
       );
       if (mounted) Navigator.of(context).pop();
     } on FormatException {
-      _showMessage(isArabic ? 'أدخل سعراً صحيحاً.' : 'Saisissez un prix valide.');
+      _showMessage(isArabic ? 'أدخل سعراً صحيحاً بالدينار الجزائري.' : 'Saisissez un prix entier valide en DZD.');
     } on PostgrestException catch (error) {
-      _showMessage(_draftAdId == null
-          ? (isArabic
-              ? 'تعذر حفظ الإعلان: ${error.message}'
-              : 'Enregistrement impossible : ${error.message}')
-          : (isArabic
-              ? 'الإعلان محفوظ كمسودة، لكن تعذر تسجيل الصور: ${error.message}. أعد المحاولة.'
-              : 'Le brouillon est conservé, mais les photos n’ont pas été enregistrées : ${error.message}. Réessayez.'));
+      _showMessage(isArabic
+          ? 'تعذر حفظ الإعلان: ${error.message}'
+          : 'Enregistrement impossible : ${error.message}');
     } catch (_) {
       _showMessage(isArabic
-          ? 'تعذر رفع الصور. بقي الإعلان محفوظاً كمسودة؛ أعد المحاولة لإكمال رفع الصور.'
-          : 'Échec du téléversement des photos. Le brouillon est conservé ; réessayez pour terminer l’envoi.');
+          ? 'تعذر حفظ الإعلان أو رفع صوره. بقيت المسودة محفوظة إن تم إنشاؤها؛ أعد المحاولة.'
+          : 'Impossible d’enregistrer l’annonce ou ses photos. Le brouillon reste conservé s’il a été créé ; réessayez.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -379,7 +388,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                               controller: _description,
                               minLines: 4,
                               maxLines: 7,
-                              maxLength: 5000,
+                              maxLength: 4000,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'وصف السلعة' : 'Description',
                                 alignLabelWithHint: true,
@@ -419,8 +428,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                 border: const OutlineInputBorder(),
                               ),
                               validator: (value) {
-                                final number = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
-                                if (number == null || !number.isFinite || number < 0) {
+                                final number = int.tryParse((value ?? '').trim());
+                                if (number == null || number < 0) {
                                   return isArabic ? 'أدخل سعراً صحيحاً.' : 'Prix invalide.';
                                 }
                                 return null;
