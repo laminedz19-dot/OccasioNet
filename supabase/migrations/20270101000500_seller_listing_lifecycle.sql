@@ -64,7 +64,7 @@ begin
     end if;
 
     if old.status = 'paused'
-       and new.status not in ('paused', 'published', 'sold') then
+       and new.status not in ('draft', 'paused', 'published', 'sold') then
       raise exception 'Invalid seller listing status transition';
     end if;
   end if;
