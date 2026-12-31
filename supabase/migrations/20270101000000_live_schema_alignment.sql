@@ -129,6 +129,14 @@ where lower(coalesce(email, '')) = 'laminedz.19@gmail.com'
   and email_confirmed_at is not null
 on conflict (user_id, role) do nothing;
 
+-- Cover foreign-key lookups flagged by the Supabase performance advisor.
+create index if not exists listings_commune_id_idx
+  on public.listings (commune_id);
+create index if not exists payment_requests_reviewed_by_idx
+  on public.payment_requests (reviewed_by);
+create index if not exists payment_requests_user_id_idx
+  on public.payment_requests (user_id);
+
 -- Profiles remain private to their owner and administrators.
 drop policy if exists profiles_select_own on public.profiles;
 drop policy if exists profiles_select_own_or_admin on public.profiles;
