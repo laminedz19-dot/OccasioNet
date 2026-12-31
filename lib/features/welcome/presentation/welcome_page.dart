@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../auth/presentation/auth_page.dart';
-import '../home/presentation/home_page.dart';
+import '../../auth/presentation/auth_page.dart';
+import '../../home/presentation/home_page.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({
