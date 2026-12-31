@@ -14,9 +14,10 @@ class MessagingRepository {
   Future<List<Map<String, dynamic>>> getConversations() async {
     final rows = await _client
         .from('listing_conversations')
-        .select('id,listing_id,buyer_id,seller_id,created_at,listings!inner(title)')
+        .select('id,listing_id,buyer_id,seller_id,created_at,listings(title)')
         .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .limit(100);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
@@ -66,8 +67,9 @@ class MessagingRepository {
         .from('listing_messages')
         .select('id,sender_id,body,created_at')
         .eq('conversation_id', conversationId)
-        .order('created_at');
-    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+        .order('created_at', ascending: false)
+        .limit(200);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList().reversed.toList();
   }
 
   Future<void> sendMessage(String conversationId, String body) async {
