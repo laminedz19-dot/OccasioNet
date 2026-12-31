@@ -67,6 +67,7 @@ class _PaymentRequestsPageState extends State<PaymentRequestsPage> {
     );
     if (picked == null || !mounted) return;
     final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     if (bytes.length > 5 * 1024 * 1024) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isArabic
@@ -239,8 +240,8 @@ class _PaymentRequestsPageState extends State<PaymentRequestsPage> {
                           labelText: isArabic ? 'طريقة الدفع' : 'Mode de paiement',
                         ),
                         items: [
-                          DropdownMenuItem(value: 'ccp', child: Text('CCP')),
-                          DropdownMenuItem(value: 'baridimob', child: Text('BaridiMob')),
+                          const DropdownMenuItem(value: 'ccp', child: Text('CCP')),
+                          const DropdownMenuItem(value: 'baridimob', child: Text('BaridiMob')),
                         ],
                         onChanged: _submitting ? null : (value) {
                           if (value != null) setState(() => _method = value);
