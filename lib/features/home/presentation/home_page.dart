@@ -179,7 +179,8 @@ class _HomePageState extends State<HomePage> {
     final imageUrl = rawImages is List && rawImages.isNotEmpty
         ? rawImages.first?.toString()
         : null;
-    final price = (ad['price_dzd'] as num?)?.toStringAsFixed(0) ?? '0';
+    final priceValue = (ad['price_dzd'] as num?) ?? (ad['price'] as num?) ?? 0;
+    final price = priceValue.toStringAsFixed(0);
 
     return Card(
       clipBehavior: Clip.antiAlias,
