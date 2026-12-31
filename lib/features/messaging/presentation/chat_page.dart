@@ -42,11 +42,25 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _reload();
+    unawaited(_markReadAndRefresh());
     unawaited(_loadReviewEligibility());
     _messageChannel = Supabase.instance.client
         .channel('listing-messages-${widget.conversationId}')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'listing_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: widget.conversationId,
+          ),
+          callback: (_) {
+            if (mounted) unawaited(_markReadAndRefresh());
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
           schema: 'public',
           table: 'listing_messages',
           filter: PostgresChangeFilter(
@@ -186,6 +200,15 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  Future<void> _markReadAndRefresh() async {
+    try {
+      await _repository.markConversationRead(widget.conversationId);
+      if (mounted) await _refresh();
+    } catch (_) {
+      // The conversation remains usable if read receipts are not deployed yet.
+    }
+  }
+
   Future<void> _refresh() async {
     setState(_reload);
     try {
@@ -316,11 +339,28 @@ class _ChatPageState extends State<ChatPage> {
                             children: [
                               Text(message['body']?.toString() ?? ''),
                               const SizedBox(height: 4),
-                              Text(
-                                _messageTimeLabel(message['created_at']),
-                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (mine) ...[
+                                    Icon(
+                                      message['read_at'] == null
+                                          ? Icons.done
+                                          : Icons.done_all,
+                                      size: 13,
+                                      color: message['read_at'] == null
+                                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                                          : Theme.of(context).colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Text(
+                                    _messageTimeLabel(message['created_at']),
+                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
