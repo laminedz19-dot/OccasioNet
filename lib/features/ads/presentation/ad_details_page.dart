@@ -15,6 +15,7 @@ class AdDetailsPage extends StatefulWidget {
 }
 
 class _AdDetailsPageState extends State<AdDetailsPage> {
+  int _currentImageIndex = 0;
   late Future<Map<String, dynamic>?> _ad;
   bool _isFavorite = false;
   bool _favoriteLoading = false;
@@ -167,17 +168,52 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
             borderRadius: BorderRadius.circular(20),
             child: SizedBox(
               height: 290,
-              child: PageView.builder(
-                itemCount: imageUrls.length,
-                itemBuilder: (context, index) => InteractiveViewer(
-                  minScale: 1, maxScale: 4,
-                  child: Image.network(imageUrls[index], fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => ColoredBox(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      child: const Center(child: Icon(Icons.broken_image_outlined, size: 48)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView.builder(
+                    itemCount: imageUrls.length,
+                    onPageChanged: (index) {
+                      if (mounted) setState(() => _currentImageIndex = index);
+                    },
+                    itemBuilder: (context, index) => InteractiveViewer(
+                      minScale: 1, maxScale: 4,
+                      child: Image.network(imageUrls[index], fit: BoxFit.contain,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          final total = progress.expectedTotalBytes;
+                          return Center(
+                            child: CircularProgressIndicator(
+                              value: total == null ? null : progress.cumulativeBytesLoaded / total,
+                            ),
+                          );
+                        },
+                        errorBuilder: (_, __, ___) => ColoredBox(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          child: const Center(child: Icon(Icons.broken_image_outlined, size: 48)),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (imageUrls.length > 1)
+                    Positioned(
+                      bottom: 12,
+                      right: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.68),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: Text(
+                            '${_currentImageIndex + 1} / ${imageUrls.length}',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           )
