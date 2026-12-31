@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,7 +42,7 @@ class _MessagingPageState extends State<MessagingPage> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+        textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
         child: Scaffold(
           appBar: AppBar(
             title: Text(isArabic ? 'الرسائل' : 'Messages'),
@@ -126,7 +128,8 @@ class _MessagingPageState extends State<MessagingPage> {
                     final rawDate = latest is Map ? latest['created_at'] : null;
                     final dateLabel = rawDate == null
                         ? ''
-                        : DateFormat('dd/MM HH:mm').format(DateTime.parse(rawDate.toString()).toLocal());
+                        : DateFormat('dd/MM HH:mm')
+                            .format(DateTime.parse(rawDate.toString()).toLocal());
                     return Card(
                       child: ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.chat_outlined)),
@@ -142,7 +145,6 @@ class _MessagingPageState extends State<MessagingPage> {
                             const Icon(Icons.chevron_right),
                           ],
                         ),
-                        trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => ChatPage(
