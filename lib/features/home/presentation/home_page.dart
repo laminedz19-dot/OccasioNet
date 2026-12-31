@@ -58,10 +58,10 @@ class _HomePageState extends State<HomePage> {
 
   Future<List<Map<String, dynamic>>> _loadAds(SupabaseClient client) async {
     final rows = await client
-        .from('ads')
+        .from('listings')
         .select(
-          'id,category_id,title,description,price_dzd,condition,created_at,'
-          'categories(name_ar,name_fr),ad_images(storage_path,sort_order)',
+          'id,category_id,title,description,price_dzd,price,condition,created_at,'
+          'image_urls,categories(name_ar,name_fr)',
         )
         .eq('status', 'published')
         .order('created_at', ascending: false)
@@ -148,16 +148,10 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildAdCard(BuildContext context, Map<String, dynamic> ad) {
     final theme = Theme.of(context);
-    final images = ad['ad_images'];
-    String? imageUrl;
-    if (images is List && images.isNotEmpty && images.first is Map) {
-      final path = (images.first as Map)['storage_path']?.toString();
-      if (path != null && path.isNotEmpty) {
-        imageUrl = Supabase.instance.client.storage
-            .from('ad-images')
-            .getPublicUrl(path);
-      }
-    }
+    final rawImages = ad['image_urls'];
+    final imageUrl = rawImages is List && rawImages.isNotEmpty
+        ? rawImages.first?.toString()
+        : null;
     final price = (ad['price_dzd'] as num?)?.toStringAsFixed(0) ?? '0';
 
     return Card(
