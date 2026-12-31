@@ -133,6 +133,108 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     }
   }
 
+  Future<void> _reportListing() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentUser == null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AuthPage(initialSignUp: false)),
+      );
+      if (!mounted || client.auth.currentUser == null) return;
+    }
+
+    const reasons = <String, String>{
+      'fraud': 'احتيال أو طلب دفع مشبوه',
+      'prohibited': 'سلعة ممنوعة أو مخالفة',
+      'misleading': 'معلومات أو صور مضللة',
+      'duplicate': 'إعلان مكرر',
+      'other': 'سبب آخر',
+    };
+    var selectedReason = 'fraud';
+    final detailsController = TextEditingController();
+    final report = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(isArabic ? 'الإبلاغ عن الإعلان' : 'Signaler l’annonce'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: selectedReason,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'سبب البلاغ' : 'Motif',
+                ),
+                items: reasons.entries.map((entry) => DropdownMenuItem(
+                  value: entry.key,
+                  child: Text(entry.value),
+                )).toList(),
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => selectedReason = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: detailsController,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'تفاصيل إضافية (اختياري)' : 'Détails (facultatif)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(isArabic ? 'إلغاء' : 'Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop({
+                'reason': selectedReason,
+                'details': detailsController.text.trim(),
+              }),
+              child: Text(isArabic ? 'إرسال البلاغ' : 'Envoyer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    detailsController.dispose();
+    if (report == null || !mounted) return;
+
+    try {
+      await client.from('listing_reports').insert({
+        'listing_id': widget.adId,
+        'reporter_id': client.auth.currentUser!.id,
+        'reason': report['reason'],
+        'details': (report['details'] ?? '').isEmpty ? null : report['details'],
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'وصل بلاغك. شكراً لمساعدتنا في حماية المستخدمين.'
+            : 'Votre signalement a été envoyé. Merci de protéger la communauté.')),
+      );
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      final duplicate = error.code == '23505';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(duplicate
+            ? (isArabic ? 'سبق أن أبلغت عن هذا الإعلان.' : 'Vous avez déjà signalé cette annonce.')
+            : (isArabic ? 'تعذر إرسال البلاغ. حاول لاحقاً.' : 'Impossible d’envoyer le signalement. Réessayez.'))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر إرسال البلاغ. تحقق من الاتصال وحاول مجدداً.'
+            : 'Impossible d’envoyer le signalement. Vérifiez la connexion.')),
+      );
+    }
+  }
+
   String _nestedName(dynamic value, String key) =>
       value is Map ? (value[key] ?? '').toString() : '';
 
@@ -329,6 +431,24 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
+          ),
+          PopupMenuButton<String>(
+            tooltip: isArabic ? 'خيارات الإعلان' : 'Options de l’annonce',
+            onSelected: (value) {
+              if (value == 'report') _reportListing();
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'report',
+                child: Row(
+                  children: [
+                    const Icon(Icons.flag_outlined),
+                    const SizedBox(width: 10),
+                    Text(isArabic ? 'الإبلاغ عن الإعلان' : 'Signaler l’annonce'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
