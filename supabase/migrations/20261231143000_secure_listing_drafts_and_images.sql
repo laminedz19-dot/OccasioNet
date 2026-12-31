@@ -55,8 +55,8 @@ create policy listings_delete_seller_draft
     and status = 'draft'
   );
 
--- Listing photos are public assets only after their URL is attached to a
--- published listing. Upload and delete operations remain scoped to the
+-- Listing photos are public-read assets to match the current marketplace
+-- image consumers. Upload and delete operations remain scoped to the
 -- authenticated seller and their own draft listing.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
