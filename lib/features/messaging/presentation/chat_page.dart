@@ -53,6 +53,19 @@ class _ChatPageState extends State<ChatPage> {
             if (mounted) unawaited(_markReadAndRefresh());
           },
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'listing_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: widget.conversationId,
+          ),
+          callback: (_) {
+            if (mounted) unawaited(_refresh());
+          },
+        )
         .subscribe();
   }
 
