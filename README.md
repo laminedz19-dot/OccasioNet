@@ -17,27 +17,18 @@ OccasioNet is a bilingual (Arabic RTL / French) classifieds marketplace for pre-
 
 ## Configure Supabase
 
-1. The existing OccasioNet Supabase project is currently paused. Restore/activate it when you are ready to apply the database migrations.
-2. Apply every SQL file in `supabase/migrations/` in filename order. Review the SQL before applying it.
-3. Obtain the project URL and publishable key from Supabase **Connect**. Never use a service-role/secret key in the mobile or web client.
-4. Create a local `.env.json` (not committed) with:
-
-   ```json
-   {
-     "SUPABASE_URL": "https://YOUR_PROJECT_REF.supabase.co",
-     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
-   }
-   ```
-
-5. Run:
+1. The OccasioNet Supabase project is active. The app now includes its public project URL and publishable key as safe client configuration defaults; optional `--dart-define` values can override them for another environment.
+2. The hosted project currently reports only the migrations `20261231132751` and `20261231132812` as applied. The remaining SQL migrations in `supabase/migrations/` are not yet registered as applied.
+3. Review and apply the remaining migrations in filename order before relying on all marketplace features. Do not expose a service-role/secret key in the mobile or web client.
+4. Run locally:
 
    ```bash
    flutter create --platforms=android,ios,web --project-name occasionet .
    flutter pub get
-   flutter run --dart-define-from-file=.env.json
+   flutter run
    ```
 
-The migrations are committed to this development branch only. They have **not** been applied to the hosted database, and the paused project has not been restored or billed.
+The app can now initialize its Supabase client without a local `.env.json`. Database migrations have **not** been applied to the hosted project by this change.
 
 ## Checks
 
