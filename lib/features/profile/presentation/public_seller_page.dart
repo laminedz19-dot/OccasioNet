@@ -93,7 +93,7 @@ class _PublicSellerPageState extends State<PublicSellerPage> {
                         CircleAvatar(
                           radius: 34,
                           child: Text(
-                            name == null || name.isEmpty ? 'O' : name.characters.first.toUpperCase(),
+                            name == null || name.isEmpty ? 'O' : name.substring(0, 1).toUpperCase(),
                             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
                           ),
                         ),
