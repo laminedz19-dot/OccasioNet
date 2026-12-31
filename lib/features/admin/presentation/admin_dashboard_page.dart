@@ -275,6 +275,25 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             ),
                             child: Text(isArabic ? 'إغلاق دون إجراء' : 'Clôturer sans action'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: _working ? null : () => _confirmAndRun(
+                              title: isArabic ? 'إخفاء الإعلان؟' : 'Masquer l’annonce ?',
+                              message: isArabic ? 'سيتم إخفاء الإعلان عن التصفح العام وإغلاق البلاغ.' : 'L’annonce sera masquée et le signalement clôturé.',
+                              actionLabel: isArabic ? 'إخفاء' : 'Masquer',
+                              action: () async {
+                                await _client.from('listings').update({
+                                  'status': 'hidden_by_admin',
+                                }).eq('id', row['listing_id'].toString());
+                                await _client.from('listing_reports').update({
+                                  'status': 'reviewed',
+                                  'reviewed_by': _client.auth.currentUser!.id,
+                                  'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+                                }).eq('id', row['id'].toString());
+                              },
+                            ),
+                            icon: const Icon(Icons.visibility_off_outlined),
+                            label: Text(isArabic ? 'إخفاء الإعلان' : 'Masquer l’annonce'),
+                          ),
                         ],
                       ),
                     ],
