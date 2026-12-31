@@ -20,10 +20,10 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
   }
 
   Future<Map<String, dynamic>?> _loadAd() async {
-    final row = await Supabase.instance.client.from('ads').select(
-      'id,title,description,price_dzd,condition,created_at,'
-      'categories(name_ar,name_fr),wilayas(name_ar,name_fr),'
-      'communes(name_ar,name_fr),ad_images(storage_path,sort_order)',
+    final row = await Supabase.instance.client.from('listings').select(
+      'id,title,description,price_dzd,price,condition,created_at,image_urls,'
+      'categories(name_ar,name_fr),wilayas(name_ar,name_latin),'
+      'communes(name_ar,name_latin)',
     ).eq('id', widget.adId).eq('status', 'published').maybeSingle();
     return row == null ? null : Map<String, dynamic>.from(row);
   }
@@ -47,16 +47,11 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
 
   Widget _content(Map<String, dynamic> ad) {
     final theme = Theme.of(context);
-    final rawImages = ad['ad_images'];
-    final images = rawImages is List
-        ? (rawImages.whereType<Map>().toList()
-          ..sort((a, b) => (a['sort_order'] as num? ?? 0)
-              .compareTo(b['sort_order'] as num? ?? 0)))
-        : <Map>[];
-    final storage = Supabase.instance.client.storage.from('ad-images');
-    final imageUrls = images.map((image) =>
-      storage.getPublicUrl(image['storage_path'].toString())).toList();
-    final category = _nestedName(ad['categories'], isArabic ? 'name_ar' : 'name_fr');
+    final rawImages = ad['image_urls'];
+    final imageUrls = rawImages is List
+        ? rawImages.whereType<String>().toList()
+        : <String>[];
+    final category = _nestedName(ad['categories'], isArabic ? 'name_ar' : 'name_latin');
     final wilaya = _nestedName(ad['wilayas'], isArabic ? 'name_ar' : 'name_fr');
     final commune = _nestedName(ad['communes'], isArabic ? 'name_ar' : 'name_fr');
     final price = (ad['price_dzd'] as num?)?.toStringAsFixed(0) ?? '0';
