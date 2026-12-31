@@ -34,6 +34,9 @@ class _HomePageState extends State<HomePage> {
   late Future<List<Map<String, dynamic>>> _ads;
   late Future<List<Wilaya>> _wilayas;
   String? _selectedWilayaCode;
+  String? _selectedCommuneId;
+  List<Commune> _communes = const [];
+  bool _loadingCommunes = false;
   final TextEditingController _searchController = TextEditingController();
   String? _selectedCategoryId;
   String? _selectedCondition;
@@ -137,6 +140,27 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _onWilayaChanged(String? code) async {
+    setState(() {
+      _selectedWilayaCode = code;
+      _selectedCommuneId = null;
+      _communes = const [];
+      _loadingCommunes = code != null;
+    });
+    if (code == null || !_configured) return;
+    try {
+      final rows = await LocationRepository(Supabase.instance.client).getCommunes(code);
+      if (!mounted || _selectedWilayaCode != code) return;
+      setState(() {
+        _communes = rows;
+        _loadingCommunes = false;
+      });
+    } catch (_) {
+      if (!mounted || _selectedWilayaCode != code) return;
+      setState(() => _loadingCommunes = false);
+    }
+  }
+
   List<Map<String, dynamic>> _visibleAds(
     List<Map<String, dynamic>> ads,
   ) {
@@ -148,6 +172,8 @@ class _HomePageState extends State<HomePage> {
           ad['condition']?.toString() == _selectedCondition;
       final wilayaMatches = _selectedWilayaCode == null ||
           ad['wilaya_code']?.toString().padLeft(2, '0') == _selectedWilayaCode;
+      final communeMatches = _selectedCommuneId == null ||
+          ad['commune_id']?.toString() == _selectedCommuneId;
       final title = (ad['title'] ?? '').toString().toLowerCase();
       final description = (ad['description'] ?? '').toString().toLowerCase();
       final category = _adCategoryName(ad).toLowerCase();
@@ -155,7 +181,7 @@ class _HomePageState extends State<HomePage> {
           title.contains(query) ||
           description.contains(query) ||
           category.contains(query);
-      return categoryMatches && conditionMatches && wilayaMatches && searchMatches;
+      return categoryMatches && conditionMatches && wilayaMatches && communeMatches && searchMatches;
     }).toList();
 
     num priceOf(Map<String, dynamic> ad) =>
@@ -491,10 +517,42 @@ class _HomePageState extends State<HomePage> {
                                 ),
                               )),
                             ],
-                            onChanged: (value) => setState(() => _selectedWilayaCode = value),
+                            onChanged: _onWilayaChanged,
                           );
                         },
                       ),
+                      if (_selectedWilayaCode != null) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedCommuneId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: isArabic ? 'تصفية حسب البلدية' : 'Filtrer par commune',
+                            prefixIcon: const Icon(Icons.location_city_outlined),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: [
+                            DropdownMenuItem<String>(
+                              value: null,
+                              child: Text(isArabic ? 'كل بلديات الولاية' : 'Toutes les communes'),
+                            ),
+                            ..._communes.map((commune) => DropdownMenuItem<String>(
+                              value: commune.id,
+                              child: Text(
+                                isArabic ? commune.nameAr : (commune.nameFr ?? commune.nameAr),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                          ],
+                          onChanged: _loadingCommunes ? null : (value) => setState(() => _selectedCommuneId = value),
+                        ),
+                        if (_loadingCommunes)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: LinearProgressIndicator(),
+                          ),
+                      ],
                       const SizedBox(height: 16),
                       Text(
                         isArabic ? 'تصفية حسب الحالة' : 'Filtrer par état',
