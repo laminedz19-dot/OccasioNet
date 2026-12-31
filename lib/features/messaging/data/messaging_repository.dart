@@ -34,7 +34,7 @@ class MessagingRepository {
 
     final existing = await _client
         .from('listing_conversations')
-        .select('id')
+        .select('listing_id')
         .eq('listing_id', listingId)
         .eq('buyer_id', userId)
         .maybeSingle();
