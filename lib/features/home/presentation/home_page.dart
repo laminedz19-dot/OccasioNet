@@ -43,6 +43,7 @@ class _HomePageState extends State<HomePage> {
   String _sortOrder = 'newest';
   bool _hasMoreAds = true;
   bool _loadingMoreAds = false;
+  int _adsGeneration = 0;
 
   bool get isArabic => widget.locale.languageCode == 'ar';
   bool get _configured => AppConfig.hasSupabaseConfiguration;
@@ -60,6 +61,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _reload() {
+    _adsGeneration++;
+    _loadingMoreAds = false;
     _hasMoreAds = true;
     if (!_configured) {
       _categories = Future.value(const []);
@@ -89,9 +92,12 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadMoreAds() async {
     if (_loadingMoreAds || !_hasMoreAds || !_configured) return;
+    final generation = _adsGeneration;
+    final adsFuture = _ads;
     setState(() => _loadingMoreAds = true);
     try {
-      final current = await _ads;
+      final current = await adsFuture;
+      if (!mounted || generation != _adsGeneration) return;
       final client = Supabase.instance.client;
       final start = current.length;
       final rows = await client
@@ -104,20 +110,22 @@ class _HomePageState extends State<HomePage> {
           .order('created_at', ascending: false)
           .range(start, start + 59);
       final next = rows.map((row) => Map<String, dynamic>.from(row)).toList();
-      if (!mounted) return;
+      if (!mounted || generation != _adsGeneration) return;
       setState(() {
         _ads = Future.value([...current, ...next]);
         _hasMoreAds = next.length == 60;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _adsGeneration) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isArabic
             ? 'تعذر تحميل المزيد من الإعلانات. حاول مجدداً.'
             : 'Impossible de charger plus d’annonces. Réessayez.')),
       );
     } finally {
-      if (mounted) setState(() => _loadingMoreAds = false);
+      if (mounted && generation == _adsGeneration) {
+        setState(() => _loadingMoreAds = false);
+      }
     }
   }
 
