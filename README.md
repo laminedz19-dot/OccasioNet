@@ -11,7 +11,7 @@ OccasioNet is a bilingual (Arabic RTL / French) classifieds marketplace for pre-
 - Storage buckets: public ad images and private payment proofs, with owner-scoped policies.
 - Database seed integrity check and Flutter CI workflow.
 
-## Payment policy
+## Current marketplace features\n\n- Guest browsing, account registration and sign-in.\n- Listing search, category/condition/location filters, and price/date sorting.\n- Multi-photo listing details, seller profiles, favorites and buyer/seller messaging.\n- Seller dashboard for listing statuses, editing saved drafts and deleting drafts.\n- Arabic RTL and French interfaces.\n\n## Payment policy
 
 **Payment is manual only:** CCP and BaridiMob proof uploads. An administrator must verify payment before an ad can be published. No third-party card gateway or payment processor is configured.
 
@@ -49,4 +49,4 @@ flutter build apk --debug
 flutter build web
 ```
 
-Continue development on `feat/occasionet-phase1-foundation`. Do not merge into `main` without explicit approval.
+Apply hosted database migrations only after reviewing them and receiving explicit approval. GitHub Actions validates SQL syntax, Flutter analysis, tests, Android debug APK builds and the web build on pull requests and `main`.
