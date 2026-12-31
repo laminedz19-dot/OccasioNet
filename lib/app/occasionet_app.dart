@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
-import '../features/home/presentation/home_page.dart';
+import '../features/welcome/presentation/welcome_page.dart';
 
 class OccasionetApp extends StatefulWidget {
   const OccasionetApp({super.key});
@@ -36,7 +36,7 @@ class _OccasionetAppState extends State<OccasionetApp> {
         locale: _locale,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('ar'), Locale('fr')],
-        home: HomePage(
+        home: WelcomePage(
           locale: _locale,
           onToggleLocale: _toggleLocale,
           onToggleTheme: _toggleTheme,
