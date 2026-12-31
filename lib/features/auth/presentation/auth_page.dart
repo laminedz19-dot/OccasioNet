@@ -95,7 +95,14 @@ class _AuthPageState extends State<AuthPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
         );
-        if (response.session != null) Navigator.of(context).pop();
+        if (response.session != null) {
+          final onAuthenticated = widget.onAuthenticated;
+          if (onAuthenticated != null) {
+            onAuthenticated();
+          } else {
+            Navigator.of(context).pop();
+          }
+        }
       } else {
         await auth.signInWithPassword(
           email: _emailController.text.trim(),
