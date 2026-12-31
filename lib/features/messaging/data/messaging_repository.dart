@@ -75,10 +75,12 @@ class MessagingRepository {
   }
 
   Future<void> markConversationRead(String conversationId) async {
-    await _client.rpc(
-      'mark_listing_conversation_read',
-      params: {'p_conversation_id': conversationId},
-    );
+    await _client
+        .from('listing_messages')
+        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', _userId)
+        .isFilter('read_at', null);
   }
 
   Future<void> sendMessage(String conversationId, String body) async {
