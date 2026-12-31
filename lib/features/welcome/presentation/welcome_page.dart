@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../auth/presentation/auth_page.dart';
-import '../home/presentation/home_page.dart';
+import '../../auth/presentation/auth_page.dart';
+import '../../home/presentation/home_page.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({
@@ -79,7 +79,7 @@ class WelcomePage extends StatelessWidget {
                       ),
                       child: Column(
                         children: [
-                          const Icon(Icons.storefront_rounded, color: Colors.white, size: 66),
+                          Image.asset('assets/images/occasionet_logo.jpg', height: 100),
                           const SizedBox(height: 18),
                           Text(
                             isArabic ? 'مرحباً بك في OccasioNet' : 'Bienvenue sur OccasioNet',
