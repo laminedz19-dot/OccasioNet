@@ -242,6 +242,95 @@ class _CreateAdPageState extends State<CreateAdPage> {
     setState(() => _selectedImages.removeAt(index));
   }
 
+  Future<void> _removeExistingImage(int index) async {
+    if (_saving || _draftAdId == null || index < 0 || index >= _existingImageUrls.length) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isArabic ? 'حذف الصورة' : 'Supprimer la photo'),
+        content: Text(isArabic
+            ? 'هل تريد حذف هذه الصورة من المسودة؟'
+            : 'Voulez-vous supprimer cette photo du brouillon ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(isArabic ? 'إلغاء' : 'Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(isArabic ? 'حذف' : 'Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      _showMessage(isArabic ? 'انتهت جلسة الدخول. سجّل الدخول مجدداً.' : 'Session expirée. Reconnectez-vous.');
+      return;
+    }
+
+    final imageUrl = _existingImageUrls[index];
+    final nextImages = List<String>.from(_existingImageUrls)..removeAt(index);
+    setState(() => _saving = true);
+    try {
+      final updated = await _client
+          .from('listings')
+          .update({'image_urls': nextImages})
+          .eq('id', _draftAdId!)
+          .eq('seller_id', user.id)
+          .eq('status', 'draft')
+          .select('id')
+          .maybeSingle();
+      if (updated == null) {
+        throw StateError('Draft is no longer editable.');
+      }
+      if (!mounted) return;
+      setState(() => _existingImageUrls = nextImages);
+
+      // Remove the storage object only when the URL resolves to this user's
+      // exact listing folder. The database reference is removed first so a
+      // storage cleanup failure cannot leave a broken image in the listing.
+      var storageCleanupFailed = false;
+      final uri = Uri.tryParse(imageUrl);
+      final segments = uri?.pathSegments ?? const <String>[];
+      final bucketIndex = segments.indexOf('ad-images');
+      if (bucketIndex >= 0 && bucketIndex + 1 < segments.length) {
+        final storagePath = segments.skip(bucketIndex + 1).join('/');
+        if (storagePath.startsWith('${user.id}/$_draftAdId/')) {
+          try {
+            await _client.storage.from('ad-images').remove([storagePath]);
+          } catch (_) {
+            storageCleanupFailed = true;
+          }
+        }
+      }
+      if (!mounted) return;
+      _showMessage(storageCleanupFailed
+          ? (isArabic
+              ? 'حُذفت الصورة من الإعلان، لكن تعذر تنظيف الملف من التخزين.'
+              : 'Photo retirée de l’annonce, mais le fichier n’a pas pu être nettoyé du stockage.')
+          : (isArabic ? 'تم حذف الصورة.' : 'Photo supprimée.'));
+    } on PostgrestException catch (error) {
+      if (mounted) {
+        _showMessage(isArabic
+            ? 'تعذر حذف الصورة: ${error.message}'
+            : 'Suppression impossible : ${error.message}');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage(isArabic
+            ? 'تعذر حذف الصورة. قد تكون المسودة تغيرت أو لم تعد قابلة للتعديل.'
+            : 'Impossible de supprimer la photo. Le brouillon a peut-être changé.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<List<String>> _uploadSelectedImages({
     required String listingId,
     required String userId,
@@ -574,13 +663,34 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                 ),
                                 itemBuilder: (context, index) => ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
-                                  child: Image.network(
-                                    _existingImageUrls[index],
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      color: t.colorScheme.surfaceContainerHighest,
-                                      child: const Icon(Icons.broken_image_outlined),
-                                    ),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.network(
+                                        _existingImageUrls[index],
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => Container(
+                                          color: t.colorScheme.surfaceContainerHighest,
+                                          child: const Icon(Icons.broken_image_outlined),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: Material(
+                                          color: Colors.black54,
+                                          shape: const CircleBorder(),
+                                          child: IconButton(
+                                            visualDensity: VisualDensity.compact,
+                                            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: _saving ? null : () => _removeExistingImage(index),
+                                            icon: const Icon(Icons.delete_outline, color: Colors.white, size: 18),
+                                            tooltip: isArabic ? 'حذف الصورة' : 'Supprimer la photo',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
