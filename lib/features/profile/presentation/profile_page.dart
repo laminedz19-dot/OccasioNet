@@ -55,13 +55,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
       final profile = await client
           .from('profiles')
-          .select('display_name, phone')
+          .select('full_name, phone')
           .eq('id', user.id)
           .maybeSingle();
 
       if (!mounted) return;
       _nameController.text =
-          (profile?['display_name'] as String?) ??
+          (profile?['full_name'] as String?) ??
           (user.userMetadata?['full_name'] as String?) ??
           '';
       _phone = (profile?['phone'] as String?) ??
@@ -87,7 +87,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final name = _nameController.text.trim();
       await Supabase.instance.client
           .from('profiles')
-          .update({'display_name': name})
+          .update({'full_name': name})
           .eq('id', user.id);
 
       await Supabase.instance.client.auth.updateUser(
