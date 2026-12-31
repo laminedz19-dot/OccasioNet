@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -23,6 +25,7 @@ class _ChatPageState extends State<ChatPage> {
   final _controller = TextEditingController();
   late Future<List<Map<String, dynamic>>> _messages;
   bool _sending = false;
+  late final RealtimeChannel _messageChannel;
 
   bool get isArabic => widget.locale.languageCode == 'ar';
   MessagingRepository get _repository =>
@@ -32,10 +35,27 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _reload();
+    _messageChannel = Supabase.instance.client
+        .channel('listing-messages-${widget.conversationId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'listing_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: widget.conversationId,
+          ),
+          callback: (_) {
+            if (mounted) unawaited(_refresh());
+          },
+        )
+        .subscribe();
   }
 
   @override
   void dispose() {
+    unawaited(Supabase.instance.client.removeChannel(_messageChannel));
     _controller.dispose();
     super.dispose();
   }
