@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../ads/presentation/my_listings_page.dart';
+import '../../notifications/presentation/notifications_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({required this.locale, super.key});
@@ -144,6 +145,17 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(isArabic ? 'حسابي' : 'Mon compte'),
+          actions: [
+            IconButton(
+              tooltip: isArabic ? 'الإشعارات' : 'Notifications',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NotificationsPage(locale: widget.locale),
+                ),
+              ),
+              icon: const Icon(Icons.notifications_outlined),
+            ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
