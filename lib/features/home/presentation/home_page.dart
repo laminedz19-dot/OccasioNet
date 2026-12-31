@@ -60,7 +60,7 @@ class _HomePageState extends State<HomePage> {
     final rows = await client
         .from('ads')
         .select(
-          'id,title,description,price_dzd,condition,created_at,'
+          'id,category_id,title,description,price_dzd,condition,created_at,'
           'categories(name_ar,name_fr),ad_images(storage_path,sort_order)',
         )
         .eq('status', 'published')
