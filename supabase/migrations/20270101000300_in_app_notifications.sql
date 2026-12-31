@@ -4,7 +4,7 @@ create table if not exists public.user_notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   type text not null check (
-    type in ('new_message', 'listing_published', 'listing_rejected', 'listing_hidden', 'listing_sold', 'listing_paused')
+    type in ('new_message', 'listing_published', 'listing_rejected', 'listing_hidden', 'listing_sold', 'listing_paused', 'payment_approved', 'payment_rejected')
   ),
   title text not null check (char_length(title) between 1 and 120),
   body text not null check (char_length(body) <= 500),
@@ -140,7 +140,63 @@ create trigger listing_status_notification_trigger
   after update of status on public.listings
   for each row execute function private.notify_listing_status_change();
 
-do $$
+
+create or replace function private.notify_payment_request_status_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_type text;
+  v_title text;
+  v_body text;
+begin
+  if new.status is not distinct from old.status then
+    return new;
+  end if;
+
+  v_type := case new.status
+    when 'approved' then 'payment_approved'
+    when 'rejected' then 'payment_rejected'
+    else null
+  end;
+  if v_type is null then
+    return new;
+  end if;
+
+  v_title := case new.status
+    when 'approved' then 'تم قبول طلب الدفع'
+    when 'rejected' then 'تم رفض طلب الدفع'
+    else 'تحديث طلب الدفع'
+  end;
+  v_body := case new.status
+    when 'approved' then 'تمت الموافقة على طلبك بقيمة ' || new.amount_dzd::text || ' دج.'
+    when 'rejected' then coalesce(nullif(new.rejection_reason, ''), 'يرجى مراجعة إثبات الدفع.')
+    else 'تم تحديث حالة طلب الدفع.'
+  end;
+
+  insert into public.user_notifications (user_id, type, title, body, data)
+  values (
+    new.user_id,
+    v_type,
+    v_title,
+    v_body,
+    jsonb_build_object('payment_request_id', new.id, 'status', new.status)
+  );
+
+  return new;
+end;
+$;
+
+revoke all on function private.notify_payment_request_status_change() from public;
+
+drop trigger if exists payment_request_notification_trigger on public.payment_requests;
+create trigger payment_request_notification_trigger
+  after update of status on public.payment_requests
+  for each row execute function private.notify_payment_request_status_change();
+
+do $
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (
