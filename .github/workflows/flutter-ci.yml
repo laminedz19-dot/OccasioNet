@@ -6,6 +6,8 @@ on:
       - main
       - 'feat/occasionet-*'
       - 'feat/marketplace-*'
+      - 'feat/ad-details-*'
+      - 'feat/chat-*'
   pull_request:
     branches: [main]
   workflow_dispatch:
