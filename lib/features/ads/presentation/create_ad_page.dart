@@ -323,12 +323,17 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _draftAdId = row['id'] as String;
       } else {
         listingData.remove('seller_id');
-        await _client
+        final updated = await _client
             .from('listings')
             .update(listingData)
             .eq('id', _draftAdId!)
             .eq('seller_id', user.id)
-            .eq('status', 'draft');
+            .eq('status', 'draft')
+            .select('id')
+            .maybeSingle();
+        if (updated == null) {
+          throw StateError('Draft is no longer editable by this account.');
+        }
       }
 
       if (_selectedImages.isNotEmpty) {
@@ -336,12 +341,17 @@ class _CreateAdPageState extends State<CreateAdPage> {
           listingId: _draftAdId!,
           userId: user.id,
         );
-        await _client
+        final updatedImages = await _client
             .from('listings')
             .update({'image_urls': [..._existingImageUrls, ...imageUrls]})
             .eq('id', _draftAdId!)
             .eq('seller_id', user.id)
-            .eq('status', 'draft');
+            .eq('status', 'draft')
+            .select('id')
+            .maybeSingle();
+        if (updatedImages == null) {
+          throw StateError('Draft image update was not accepted.');
+        }
       }
 
       if (!mounted) return;
