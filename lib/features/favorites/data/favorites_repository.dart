@@ -31,6 +31,23 @@ class FavoritesRepository {
         .toList(growable: false);
   }
 
+  Future<bool> isFavorite(String listingId) async {
+    final row = await _client
+        .from('listing_favorites')
+        .select('listing_id')
+        .eq('user_id', _userId)
+        .eq('listing_id', listingId)
+        .maybeSingle();
+    return row != null;
+  }
+
+  Future<void> addFavorite(String listingId) async {
+    await _client.from('listing_favorites').insert({
+      'user_id': _userId,
+      'listing_id': listingId,
+    });
+  }
+
   Future<void> removeFavorite(String listingId) async {
     await _client
         .from('listing_favorites')
