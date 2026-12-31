@@ -8,7 +8,7 @@ class FavoritesRepository {
   String get _userId {
     final user = _client.auth.currentUser;
     if (user == null) {
-      throw const AuthException('Authentication is required.');
+      throw StateError('Authentication is required.');
     }
     return user.id;
   }
