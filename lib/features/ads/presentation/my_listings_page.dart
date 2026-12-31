@@ -103,6 +103,7 @@ class _MyListingsPageState extends State<MyListingsPage> {
       'paused': isArabic ? 'إيقاف الإعلان مؤقتاً' : 'Mettre en pause',
       'published': isArabic ? 'إعادة نشر الإعلان' : 'Reprendre l’annonce',
       'sold': isArabic ? 'تحديد الإعلان كمباع' : 'Marquer comme vendu',
+      'draft': isArabic ? 'إعادة الإعلان إلى المسودات للتعديل' : 'Rouvrir en brouillon pour modification',
     };
     final actionLabel = labels[nextStatus] ?? nextStatus;
     final confirmed = await showDialog<bool>(
@@ -358,6 +359,11 @@ class _MyListingsPageState extends State<MyListingsPage> {
                       spacing: 4,
                       children: [
                         TextButton.icon(
+                          onPressed: _deleting ? null : () => _changeListingStatus(listing, 'draft'),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: Text(isArabic ? 'تعديل الإعلان' : 'Modifier'),
+                        ),
+                        TextButton.icon(
                           onPressed: _deleting ? null : () => _changeListingStatus(
                             listing,
                             status == 'published' ? 'paused' : 'published',
@@ -375,6 +381,15 @@ class _MyListingsPageState extends State<MyListingsPage> {
                           label: Text(isArabic ? 'تم البيع' : 'Vendu'),
                         ),
                       ],
+                    ),
+                  if (status == 'rejected')
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _deleting ? null : () => _changeListingStatus(listing, 'draft'),
+                        icon: const Icon(Icons.edit_note_outlined),
+                        label: Text(isArabic ? 'تعديل وإعادة التقديم' : 'Modifier et soumettre à nouveau'),
+                      ),
                     ),
                   if (status == 'draft')
                     Wrap(
