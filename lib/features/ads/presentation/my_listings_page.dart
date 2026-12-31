@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ads/presentation/ad_details_page.dart';
+import '../../ads/presentation/create_ad_page.dart';
 
 class MyListingsPage extends StatefulWidget {
   const MyListingsPage({required this.locale, super.key});
@@ -251,16 +252,32 @@ class _MyListingsPageState extends State<MyListingsPage> {
                       ),
                     ),
                   if (status == 'draft')
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        onPressed: _deleting ? null : () => _deleteDraft(listing),
-                        icon: const Icon(Icons.delete_outline, size: 18),
-                        label: Text(isArabic ? 'حذف المسودة' : 'Supprimer le brouillon'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _deleting
+                              ? null
+                              : () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => CreateAdPage(
+                                        locale: widget.locale,
+                                        draftId: id,
+                                      ),
+                                    ),
+                                  ).then((_) => _refresh()),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: Text(isArabic ? 'تعديل المسودة' : 'Modifier'),
                         ),
-                      ),
+                        TextButton.icon(
+                          onPressed: _deleting ? null : () => _deleteDraft(listing),
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          label: Text(isArabic ? 'حذف' : 'Supprimer'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.colorScheme.error,
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),
