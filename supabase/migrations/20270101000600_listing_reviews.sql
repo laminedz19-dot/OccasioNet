@@ -19,8 +19,10 @@ create index if not exists listing_reviews_listing_idx
 
 alter table public.listing_reviews enable row level security;
 revoke all on public.listing_reviews from anon, authenticated;
-grant select on public.listing_reviews to anon, authenticated;
-grant insert on public.listing_reviews to authenticated;
+grant select (listing_id, seller_id, rating, comment, created_at)
+  on public.listing_reviews to anon, authenticated;
+grant insert (listing_id, reviewer_id, seller_id, rating, comment)
+  on public.listing_reviews to authenticated;
 
 drop policy if exists listing_reviews_public_read on public.listing_reviews;
 create policy listing_reviews_public_read
