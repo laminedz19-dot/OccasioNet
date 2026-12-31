@@ -93,3 +93,22 @@ create policy listing_messages_insert_participant
         )
     )
   );
+
+-- Enable Supabase Realtime delivery for new messages when the standard
+-- Supabase publication is present. This is idempotent and leaves other
+-- publication settings untouched.
+do $$
+begin
+  if exists (
+    select 1 from pg_publication where pubname = 'supabase_realtime'
+  ) and not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'listing_messages'
+  ) then
+    execute 'alter publication supabase_realtime add table public.listing_messages';
+  end if;
+end
+$$;
