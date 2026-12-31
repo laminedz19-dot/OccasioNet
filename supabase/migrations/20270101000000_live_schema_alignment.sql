@@ -98,6 +98,33 @@ create trigger occasionet_auth_user_profile_sync
   for each row
   execute function private.sync_auth_user_profile_and_admin();
 
+-- Backfill existing auth users as well as future signups so profile
+-- reads and updates work immediately after this migration is approved.
+insert into public.profiles (
+  id, email, full_name, phone, email_confirmed, created_at, updated_at
+)
+select
+  u.id,
+  coalesce(u.email, ''),
+  coalesce(nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''), ''),
+  coalesce(nullif(btrim(u.raw_user_meta_data ->> 'phone'), ''), ''),
+  u.email_confirmed_at is not null,
+  coalesce(u.created_at, now()),
+  now()
+from auth.users u
+on conflict (id) do update
+  set email = excluded.email,
+      full_name = case
+        when public.profiles.full_name = '' then excluded.full_name
+        else public.profiles.full_name
+      end,
+      phone = case
+        when public.profiles.phone = '' then excluded.phone
+        else public.profiles.phone
+      end,
+      email_confirmed = excluded.email_confirmed,
+      updated_at = now();
+
 -- Backfill the configured administrator only when the email is verified.
 insert into public.user_roles (user_id, role)
 select id, 'admin'
