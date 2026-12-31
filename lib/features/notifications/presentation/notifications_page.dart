@@ -89,6 +89,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
     if (!mounted) return;
     await _refresh();
+    if (!mounted) return;
 
     final data = notification['data'];
     final payload = data is Map ? data : const <String, dynamic>{};
