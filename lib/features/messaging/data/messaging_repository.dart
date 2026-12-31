@@ -1,0 +1,84 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class MessagingRepository {
+  MessagingRepository(this._client);
+
+  final SupabaseClient _client;
+
+  String get _userId {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Authentication is required.');
+    return user.id;
+  }
+
+  Future<List<Map<String, dynamic>>> getConversations() async {
+    final rows = await _client
+        .from('listing_conversations')
+        .select('id,listing_id,buyer_id,seller_id,created_at,listings!inner(title)')
+        .or('buyer_id.eq.$_userId,seller_id.eq.$_userId')
+        .order('created_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<String> getOrCreateConversation({
+    required String listingId,
+    required String sellerId,
+  }) async {
+    final userId = _userId;
+    if (userId == sellerId) {
+      throw StateError('You cannot message yourself.');
+    }
+
+    final existing = await _client
+        .from('listing_conversations')
+        .select('id')
+        .eq('listing_id', listingId)
+        .eq('buyer_id', userId)
+        .maybeSingle();
+    if (existing != null) return existing['id'].toString();
+
+    try {
+      final created = await _client
+          .from('listing_conversations')
+          .insert({
+            'listing_id': listingId,
+            'buyer_id': userId,
+            'seller_id': sellerId,
+          })
+          .select('id')
+          .single();
+      return created['id'].toString();
+    } catch (_) {
+      // A concurrent tap/device may have created the unique conversation.
+      final raced = await _client
+          .from('listing_conversations')
+          .select('id')
+          .eq('listing_id', listingId)
+          .eq('buyer_id', userId)
+          .maybeSingle();
+      if (raced != null) return raced['id'].toString();
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getMessages(String conversationId) async {
+    final rows = await _client
+        .from('listing_messages')
+        .select('id,sender_id,body,created_at')
+        .eq('conversation_id', conversationId)
+        .order('created_at');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> sendMessage(String conversationId, String body) async {
+    final text = body.trim();
+    if (text.isEmpty || text.length > 2000) {
+      throw ArgumentError('Message must contain between 1 and 2000 characters.');
+    }
+    await _client.from('listing_messages').insert({
+      'conversation_id': conversationId,
+      'sender_id': _userId,
+      'body': text,
+    });
+  }
+}
