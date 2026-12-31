@@ -59,7 +59,10 @@ class _MessagingPageState extends State<MessagingPage> {
                 if (snapshot.connectionState != ConnectionState.done) {
                   return ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: [SizedBox(height: 250), Center(child: CircularProgressIndicator())],
+                    children: [
+                      const SizedBox(height: 250),
+                      const Center(child: CircularProgressIndicator()),
+                    ],
                   );
                 }
                 if (snapshot.hasError) {
