@@ -67,11 +67,18 @@ class MessagingRepository {
   Future<List<Map<String, dynamic>>> getMessages(String conversationId) async {
     final rows = await _client
         .from('listing_messages')
-        .select('id,sender_id,body,created_at')
+        .select('id,sender_id,body,created_at,read_at')
         .eq('conversation_id', conversationId)
         .order('created_at', ascending: false)
         .limit(200);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList().reversed.toList();
+  }
+
+  Future<void> markConversationRead(String conversationId) async {
+    await _client.rpc(
+      'mark_listing_conversation_read',
+      params: {'p_conversation_id': conversationId},
+    );
   }
 
   Future<void> sendMessage(String conversationId, String body) async {
