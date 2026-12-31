@@ -146,7 +146,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $fn$
 declare
   v_type text;
   v_title text;
@@ -187,7 +187,7 @@ begin
 
   return new;
 end;
-$;
+$fn$;
 
 revoke all on function private.notify_payment_request_status_change() from public;
 
@@ -196,7 +196,7 @@ create trigger payment_request_notification_trigger
   after update of status on public.payment_requests
   for each row execute function private.notify_payment_request_status_change();
 
-do $
+do $mig$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (
@@ -208,4 +208,4 @@ begin
     execute 'alter publication supabase_realtime add table public.user_notifications';
   end if;
 end
-$$;
+$mig$;
