@@ -32,7 +32,8 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if not (select private.is_admin())
+  if (select auth.uid()) is not null
+     and not (select private.is_admin())
      and row(new.is_banned, new.ban_reason, new.email_confirmed)
          is distinct from
          row(old.is_banned, old.ban_reason, old.email_confirmed) then
