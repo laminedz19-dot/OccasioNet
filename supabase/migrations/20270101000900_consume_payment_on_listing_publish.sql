@@ -13,8 +13,10 @@ begin
     return new;
   end if;
 
-  if tg_op = 'UPDATE' and old.status = 'published' then
-    return new;
+  if tg_op = 'UPDATE' then
+    if old.status = 'published' then
+      return new;
+    end if;
   end if;
 
   update public.payment_requests p
