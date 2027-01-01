@@ -6,6 +6,9 @@ import '../features/splash/presentation/splash_page.dart';
 class OccasionetApp extends StatefulWidget {
   const OccasionetApp({super.key});
 
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static Locale currentLocale = const Locale('ar');
+
   @override
   State<OccasionetApp> createState() => _OccasionetAppState();
 }
@@ -24,10 +27,12 @@ class _OccasionetAppState extends State<OccasionetApp> {
         _locale = _locale.languageCode == 'ar'
             ? const Locale('fr')
             : const Locale('ar');
+        OccasionetApp.currentLocale = _locale;
       });
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        navigatorKey: OccasionetApp.navigatorKey,
         title: 'OccasioNet',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
