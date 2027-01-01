@@ -9,7 +9,7 @@ as $fn$
 declare
   v_already_consumed boolean := false;
 begin
-  if new.status <> 'published' or new.payment_request_id is null then
+  if new.status <> 'published' then
     return new;
   end if;
 
@@ -17,6 +17,14 @@ begin
     if old.status = 'published' then
       return new;
     end if;
+    if new.payment_request_id is null then
+      if old.status in ('draft', 'rejected') then
+        raise exception 'An approved payment request is required to publish this listing';
+      end if;
+      return new;
+    end if;
+  elsif new.payment_request_id is null then
+    raise exception 'An approved payment request is required to publish this listing';
   end if;
 
   update public.payment_requests p
