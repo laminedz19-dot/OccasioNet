@@ -283,7 +283,7 @@ class _AuthPageState extends State<AuthPage> {
                             if (value == null || value.trim().isEmpty) {
                               return 'رقم الهاتف إجباري.';
                             }
-                            if (_normalizeAlgerianPhone(value) == null) {
+                            if (AlgerianPhone.normalize(value) == null) {
                               return 'أدخل رقماً جزائرياً صحيحاً يبدأ بـ 05 أو 06 أو 07.';
                             }
                             return null;
