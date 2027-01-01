@@ -30,6 +30,9 @@ class _ChatPageState extends State<ChatPage> {
   bool _canReview = false;
   bool _reviewed = false;
   bool _reviewBusy = false;
+  bool _blockBusy = false;
+  bool _blockedByMe = false;
+  String? _otherUserId;
   String? _reviewListingId;
   String? _reviewSellerId;
   late final RealtimeChannel _messageChannel;
@@ -89,15 +92,25 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _loadReviewEligibility() async {
     try {
-      final context = await _repository.getReviewContext(widget.conversationId);
+      final conversation = await _repository.getReviewContext(widget.conversationId);
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      if (context == null || userId == null || context['buyer_id'] != userId) return;
-      final listing = context['listings'];
+      if (conversation == null || userId == null) return;
+      final buyerId = conversation['buyer_id']?.toString();
+      final sellerId = conversation['seller_id']?.toString();
+      if (buyerId == null || sellerId == null) return;
+      final otherUserId = buyerId == userId ? sellerId : buyerId;
+      final blocked = await _repository.isUserBlocked(otherUserId);
+      if (!mounted) return;
+      setState(() {
+        _otherUserId = otherUserId;
+        _blockedByMe = blocked;
+      });
+
+      final listing = conversation['listings'];
       final status = listing is Map ? listing['status']?.toString() : null;
-      if (status != 'sold') return;
-      final listingId = context['listing_id']?.toString();
-      final sellerId = context['seller_id']?.toString();
-      if (listingId == null || sellerId == null) return;
+      if (buyerId != userId || status != 'sold') return;
+      final listingId = conversation['listing_id']?.toString();
+      if (listingId == null) return;
       final reviewed = await _repository.hasReviewedListing(listingId);
       if (!mounted) return;
       setState(() {
@@ -107,7 +120,36 @@ class _ChatPageState extends State<ChatPage> {
         _canReview = true;
       });
     } catch (_) {
-      // Review eligibility is optional; messaging must remain available.
+      // Review and block metadata are optional; messaging remains available.
+    }
+  }
+
+  Future<void> _toggleBlock() async {
+    final otherUserId = _otherUserId;
+    if (otherUserId == null || _blockBusy) return;
+    setState(() => _blockBusy = true);
+    try {
+      if (_blockedByMe) {
+        await _repository.unblockUser(otherUserId);
+      } else {
+        await _repository.blockUser(otherUserId);
+      }
+      if (!mounted) return;
+      setState(() => _blockedByMe = !_blockedByMe);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_blockedByMe
+            ? (isArabic ? 'تم حظر المستخدم. لن تتمكنوا من مراسلة بعضكما.' : 'Utilisateur bloqué. Vous ne pourrez plus échanger.')
+            : (isArabic ? 'تم إلغاء الحظر.' : 'Blocage retiré.'))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic
+            ? 'تعذر تحديث الحظر. حاول مجدداً.'
+            : 'Impossible de modifier le blocage. Réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _blockBusy = false);
     }
   }
 
@@ -279,6 +321,27 @@ class _ChatPageState extends State<ChatPage> {
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : Icon(_reviewed ? Icons.star_rounded : Icons.star_outline_rounded),
               ),
+            if (_otherUserId != null)
+              PopupMenuButton<String>(
+                tooltip: isArabic ? 'خيارات المستخدم' : 'Options utilisateur',
+                onSelected: (value) {
+                  if (value == 'toggle-block') _toggleBlock();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'toggle-block',
+                    child: Row(
+                      children: [
+                        Icon(_blockedByMe ? Icons.person_add_alt_1 : Icons.block),
+                        const SizedBox(width: 10),
+                        Text(_blockedByMe
+                            ? (isArabic ? 'إلغاء حظر المستخدم' : 'Débloquer')
+                            : (isArabic ? 'حظر المستخدم' : 'Bloquer')),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             IconButton(
               tooltip: isArabic ? 'تحديث الرسائل' : 'Actualiser',
               onPressed: _refresh,
@@ -288,6 +351,19 @@ class _ChatPageState extends State<ChatPage> {
         ),
         body: Column(
           children: [
+            if (_blockedByMe)
+              Material(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    isArabic
+                        ? 'لقد حظرت هذا المستخدم. ألغِ الحظر لإرسال الرسائل مجدداً.'
+                        : 'Vous avez bloqué cet utilisateur. Débloquez-le pour envoyer des messages.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
             Expanded(
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: _messages,
@@ -379,6 +455,7 @@ class _ChatPageState extends State<ChatPage> {
                   children: [
                     Expanded(
                       child: TextField(
+                        enabled: !_blockedByMe,
                         controller: _controller,
                         minLines: 1,
                         maxLines: 4,
@@ -394,7 +471,7 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                     const SizedBox(width: 8),
                     IconButton.filled(
-                      onPressed: _sending ? null : _send,
+                      onPressed: _sending || _blockedByMe ? null : _send,
                       tooltip: isArabic ? 'إرسال' : 'Envoyer',
                       icon: _sending
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
