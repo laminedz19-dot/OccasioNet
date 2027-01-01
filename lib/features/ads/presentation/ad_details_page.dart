@@ -31,10 +31,10 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
 
   Future<Map<String, dynamic>?> _loadAd() async {
     final row = await Supabase.instance.client.from('listings').select(
-      'id,title,description,price_dzd,price,condition,created_at,image_urls,seller_id,category_id,'
+      'id,title,description,price_dzd,price,condition,status,created_at,image_urls,seller_id,category_id,'
       'categories(name_ar,name_fr),wilayas(name_ar,name_latin),'
       'communes(name_ar,name_latin)',
-    ).eq('id', widget.adId).eq('status', 'published').maybeSingle();
+    ).eq('id', widget.adId).maybeSingle();
     return row == null ? null : Map<String, dynamic>.from(row);
   }
 
@@ -244,6 +244,25 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     return (isArabic ? ar : fr)[value] ?? (isArabic ? 'حالة غير محددة' : 'État non précisé');
   }
 
+  String _listingStatusLabel(String? value) {
+    const ar = {
+      'draft': 'مسودة',
+      'rejected': 'مرفوض',
+      'hidden_by_admin': 'مخفي من الإدارة',
+      'sold': 'مباع',
+      'paused': 'متوقف مؤقتاً',
+    };
+    const fr = {
+      'draft': 'Brouillon',
+      'rejected': 'Refusée',
+      'hidden_by_admin': 'Masquée par admin',
+      'sold': 'Vendu',
+      'paused': 'En pause',
+    };
+    return (isArabic ? ar : fr)[value] ?? (isArabic ? 'غير منشور' : 'Non publiée');
+  }
+
+
   String _dateLabel(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '');
     if (date == null) return '';
@@ -346,6 +365,12 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (category.isNotEmpty) Chip(label: Text(category)),
+          if (ad['seller_id']?.toString() == Supabase.instance.client.auth.currentUser?.id &&
+              ad['status']?.toString() != 'published')
+            Chip(
+              avatar: const Icon(Icons.info_outline, size: 16),
+              label: Text(_listingStatusLabel(ad['status']?.toString())),
+            ),
           Chip(label: Text(_conditionLabel(ad['condition']?.toString()))),
           if (_dateLabel(ad['created_at']).isNotEmpty)
             Chip(avatar: const Icon(Icons.calendar_today_outlined, size: 16),
