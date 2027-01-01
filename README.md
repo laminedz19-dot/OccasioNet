@@ -41,3 +41,5 @@ flutter build web
 ```
 
 Apply hosted database migrations only after reviewing them and receiving explicit approval. GitHub Actions validates SQL syntax, Flutter analysis, tests, Android debug APK builds and the web build on pull requests and `main`.
+
+For email confirmation and password recovery setup, follow [the Supabase Auth setup notes](supabase/AUTH_SETUP.md).
