@@ -187,9 +187,10 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _communeId = row['commune_id']?.toString();
         _existingImageUrls = images;
         _selectedPaymentRequestId = row['payment_request_id']?.toString();
+        final selectedPayment = _approvedPaymentRequests.where((payment) =>
+            payment['id']?.toString() == _selectedPaymentRequestId).firstOrNull;
         _paymentRequestLocked = _selectedPaymentRequestId != null &&
-            !_approvedPaymentRequests.any((payment) =>
-                payment['id']?.toString() == _selectedPaymentRequestId);
+            (selectedPayment == null || selectedPayment['status'] == 'consumed');
         _loading = false;
       });
     } catch (_) {
