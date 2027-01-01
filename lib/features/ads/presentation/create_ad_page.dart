@@ -500,7 +500,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
           title: Text(isArabic ? 'تم حفظ المسودة' : 'Brouillon enregistré'),
           content: Text(isArabic
               ? 'حُفظ إعلانك وصوره كمسودة في حسابك. لن يظهر للناس قبل استكمال إجراءات الدفع ومراجعة الإدارة.'
-              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront pas visibles avant le paiement et la validation administrative.'),
+              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront visibles qu’après validation administrative. Un paiement approuvé associé sera consommé lors de la publication.'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -823,6 +823,72 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                   : null,
                             ),
                             const SizedBox(height: 22),
+                            Text(
+                              isArabic ? 'طلب الدفع (اختياري)' : 'Paiement approuvé (facultatif)',
+                              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String?>(
+                              initialValue: _selectedPaymentRequestId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isArabic
+                                    ? 'ربط طلب دفع مقبول بهذا الإعلان'
+                                    : 'Associer un paiement approuvé à cette annonce',
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text(isArabic ? 'بدون طلب دفع' : 'Aucun paiement'),
+                                ),
+                                ..._approvedPaymentRequests.map((payment) {
+                                  final id = payment['id']?.toString();
+                                  final amount = payment['amount_dzd']?.toString() ?? '500';
+                                  final method = payment['payment_method']?.toString() ?? '';
+                                  final consumed = payment['status'] == 'consumed';
+                                  return DropdownMenuItem<String?>(
+                                    value: id,
+                                    child: Text(
+                                      '$amount دج · $method${consumed ? (isArabic ? ' · مستعمل' : ' · Utilisé') : ''}',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }),
+                              ],
+                              onChanged: _saving || _paymentRequestLocked
+                                  ? null
+                                  : (value) => setState(() => _selectedPaymentRequestId = value),
+                            ),
+                            if (_paymentRequestLocked)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  isArabic
+                                      ? 'طلب الدفع هذا مستهلك ومرتبط بهذا الإعلان، ولا يمكن تغييره.'
+                                      : 'Ce paiement est déjà consommé par cette annonce et ne peut plus être modifié.',
+                                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            if (_approvedPaymentRequests.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  isArabic
+                                      ? 'لا يوجد طلب دفع مقبول حالياً. يمكنك إرسال إثبات الدفع من هنا.'
+                                      : 'Aucun paiement approuvé pour le moment. Vous pouvez envoyer un justificatif ici.',
+                                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: _saving ? null : _openPaymentRequests,
+                                icon: const Icon(Icons.receipt_long_outlined),
+                                label: Text(isArabic ? 'إدارة طلبات الدفع' : 'Gérer les paiements'),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
                             Card(
                               color: t.colorScheme.surfaceContainerHighest,
                               child: Padding(
@@ -834,8 +900,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(isArabic
-                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى ترفع الصور ووصل الدفع وتتم مراجعة الإدارة والموافقة.'
-                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après ajout des photos, vérification du paiement et validation administrative.'),
+                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى تراجعه الإدارة. إذا ربطت به طلب دفع مقبولاً، فسيُستهلك عند نشر الإعلان.'
+                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après validation administrative. Un paiement approuvé associé sera consommé lors de la publication.'),
                                     ),
                                   ],
                                 ),
