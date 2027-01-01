@@ -71,13 +71,13 @@ class _AuthPageState extends State<AuthPage> {
         !email.contains(' ');
     if (!validEmail) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isArabic ? 'أدخل بريدك الإلكتروني الصحيح أولاً.' : 'Saisissez d’abord une adresse e-mail valide.')),
+        const SnackBar(content: Text('أدخل بريدك الإلكتروني الصحيح أولاً.')),
       );
       return;
     }
     if (!AppConfig.hasSupabaseConfiguration) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isArabic ? 'خدمة الحسابات غير مهيأة حالياً.' : 'Le service de compte n’est pas configuré.')),
+        const SnackBar(content: Text('خدمة الحسابات غير مهيأة حالياً.')),
       );
       return;
     }
@@ -90,14 +90,14 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(isArabic ? 'إذا كان الحساب ينتظر التأكيد، فستصلك رسالة جديدة. افحص الوارد والرسائل غير المرغوب فيها.' : 'Si le compte attend une confirmation, un nouvel e-mail sera envoyé. Vérifiez aussi les courriers indésirables.'),
+          content: Text('إذا كان الحساب ينتظر التأكيد، فستصلك رسالة جديدة. افحص الوارد والرسائل غير المرغوب فيها.'),
           duration: Duration(seconds: 6),
         ),
       );
     } on AuthException catch (error) {
       if (!mounted) return;
       final message = error.message.toLowerCase().contains('rate limit')
-          ? (isArabic ? 'أرسلت طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.' : 'Trop de demandes. Patientez puis réessayez.')
+          ? 'أرسلت طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.'
           : _friendlyError(error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
@@ -141,7 +141,7 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(isArabic ? 'إذا كان البريد مسجلاً، فستصلك رسالة لاسترجاع كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.' : 'Si cette adresse est enregistrée, un e-mail de récupération vous sera envoyé. Vérifiez aussi les courriers indésirables.'),
+          content: Text('إذا كان البريد مسجلاً، فستصلك رسالة لاسترجاع كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.'),
           duration: Duration(seconds: 6),
         ),
       );
