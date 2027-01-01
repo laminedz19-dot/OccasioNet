@@ -30,7 +30,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     _listings = _client
         .from('listings')
         .select('id,title,status,price_dzd,price,created_at,seller_id')
-        .inFilter('status', ['draft', 'rejected'])
+        .inFilter('status', ['draft', 'rejected', 'hidden_by_admin'])
         .order('created_at', ascending: false)
         .limit(100)
         .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
@@ -226,13 +226,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             onPressed: _working ? null : () => _confirmAndRun(
                               title: isArabic ? 'نشر الإعلان؟' : 'Publier l’annonce ?',
                               message: isArabic ? 'سيصبح الإعلان ظاهراً لجميع المستخدمين.' : 'L’annonce sera visible par tous.',
-                              actionLabel: isArabic ? 'نشر' : 'Publier',
+                              actionLabel: row['status'] == 'hidden_by_admin'
+                                  ? (isArabic ? 'إعادة النشر' : 'Restaurer')
+                                  : (isArabic ? 'نشر' : 'Publier'),
                               action: () async {
                                 await _client.from('listings').update({'status': 'published'}).eq('id', row['id'].toString());
                               },
                             ),
                             icon: const Icon(Icons.check),
-                            label: Text(isArabic ? 'قبول ونشر' : 'Approuver'),
+                            label: Text(row['status'] == 'hidden_by_admin'
+                                  ? (isArabic ? 'إعادة النشر' : 'Restaurer')
+                                  : (isArabic ? 'قبول ونشر' : 'Approuver')),
                           ),
                           OutlinedButton.icon(
                             onPressed: _working ? null : () => _confirmAndRun(
