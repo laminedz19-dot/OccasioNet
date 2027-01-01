@@ -29,7 +29,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   void _reload() {
     _listings = _client
         .from('listings')
-        .select('id,title,status,price_dzd,price,created_at,seller_id')
+        .select('id,title,status,price_dzd,price,created_at,seller_id,payment_request_id')
         .inFilter('status', ['draft', 'rejected', 'hidden_by_admin'])
         .order('created_at', ascending: false)
         .limit(100)
@@ -207,6 +207,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             itemCount: rows.length,
             itemBuilder: (context, index) {
               final row = rows[index];
+              final status = row['status']?.toString() ?? '';
+              final hasPaymentRequest = row['payment_request_id'] != null;
+              final requiresPayment = status == 'draft' || status == 'rejected';
               final price = (row['price_dzd'] as num?) ?? (row['price'] as num?) ?? 0;
               return Card(
                 child: Padding(
@@ -217,13 +220,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       Text(row['title']?.toString() ?? '',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 5),
-                      Text('${price.toStringAsFixed(0)} دج · ${row['status']} · ${_date(row['created_at'])}'),
+                      Text(
+                        '${price.toStringAsFixed(0)} دج · $status · ${_date(row['created_at'])}'
+                        '${requiresPayment && !hasPaymentRequest ? (isArabic ? '\\nيتطلب طلب دفع مقبولاً قبل النشر' : '\\nAn approved payment request is required') : ''}',
+                      ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         children: [
                           FilledButton.icon(
-                            onPressed: _working ? null : () => _confirmAndRun(
+                            onPressed: _working || (requiresPayment && !hasPaymentRequest) ? null : () => _confirmAndRun(
                               title: isArabic ? 'نشر الإعلان؟' : 'Publier l’annonce ?',
                               message: isArabic ? 'سيصبح الإعلان ظاهراً لجميع المستخدمين.' : 'L’annonce sera visible par tous.',
                               actionLabel: row['status'] == 'hidden_by_admin'
