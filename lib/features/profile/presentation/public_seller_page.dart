@@ -43,9 +43,16 @@ class _PublicSellerPageState extends State<PublicSellerPage> {
         .eq('status', 'published')
         .order('created_at', ascending: false)
         .limit(60);
+    final reviewRows = await client
+        .from('listing_reviews')
+        .select('rating,comment,created_at')
+        .eq('seller_id', widget.sellerId)
+        .order('created_at', ascending: false)
+        .limit(100);
     return _SellerData(
       profile: profile,
       listings: listingRows.map((row) => Map<String, dynamic>.from(row)).toList(),
+      reviews: reviewRows.map((row) => Map<String, dynamic>.from(row)).toList(),
     );
   }
 
@@ -82,6 +89,13 @@ class _PublicSellerPageState extends State<PublicSellerPage> {
             final name = (data.profile['display_name'] as String?)?.trim();
             final count = data.profile['published_listings_count'] ?? data.listings.length;
             final memberSince = _memberSince(data.profile['member_since']);
+            final reviews = data.reviews;
+            final averageRating = reviews.isEmpty
+                ? 0.0
+                : reviews.fold<double>(
+                    0,
+                    (sum, review) => sum + ((review['rating'] as num?)?.toDouble() ?? 0),
+                  ) / reviews.length;
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -121,6 +135,69 @@ class _PublicSellerPageState extends State<PublicSellerPage> {
                     ),
                   ),
                 ),
+                if (reviews.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isArabic ? 'تقييمات المشترين' : 'Avis des acheteurs',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.star_rounded, color: Theme.of(context).colorScheme.secondary),
+                              const SizedBox(width: 4),
+                              Text(
+                                averageRating.toStringAsFixed(1),
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(isArabic
+                                  ? 'من ${reviews.length} تقييم'
+                                  : 'sur ${reviews.length} avis'),
+                            ],
+                          ),
+                          const Divider(height: 20),
+                          ...reviews.take(8).map((review) {
+                            final rating = (review['rating'] as num?)?.toInt() ?? 0;
+                            final comment = review['comment']?.toString() ?? '';
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      ...List.generate(5, (index) => Icon(
+                                        index < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                                        size: 16,
+                                        color: Theme.of(context).colorScheme.secondary,
+                                      )),
+                                      const Spacer(),
+                                      Text(
+                                        _memberSince(review['created_at']),
+                                        style: Theme.of(context).textTheme.labelSmall,
+                                      ),
+                                    ],
+                                  ),
+                                  if (comment.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(comment),
+                                  ],
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 Text(
                   isArabic ? 'إعلانات البائع' : 'Annonces du vendeur',
@@ -175,7 +252,12 @@ class _PublicSellerPageState extends State<PublicSellerPage> {
 }
 
 class _SellerData {
-  const _SellerData({required this.profile, required this.listings});
+  const _SellerData({
+    required this.profile,
+    required this.listings,
+    required this.reviews,
+  });
   final Map<String, dynamic> profile;
   final List<Map<String, dynamic>> listings;
+  final List<Map<String, dynamic>> reviews;
 }
