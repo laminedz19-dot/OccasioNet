@@ -123,6 +123,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           builder: (_) => AdDetailsPage(
             adId: listingId,
             locale: widget.locale,
+            ownerView: true,
           ),
         ),
       );
