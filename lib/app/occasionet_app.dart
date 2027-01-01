@@ -7,6 +7,7 @@ class OccasionetApp extends StatefulWidget {
   const OccasionetApp({super.key});
 
   static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static Locale currentLocale = const Locale('ar');
 
   @override
   State<OccasionetApp> createState() => _OccasionetAppState();
