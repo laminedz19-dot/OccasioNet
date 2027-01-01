@@ -30,6 +30,7 @@ After the baseline/history is reconciled and backed up, the intended follow-on s
 13. `20270101000800_user_ban_enforcement.sql`
 14. `20270101000900_consume_payment_on_listing_publish.sql`
 15. `20270101001000_admin_atomic_moderation.sql`
+16. `20270101001200_allow_owner_orphan_image_cleanup.sql`
 
 This list is a proposed order, not an authorization to deploy.
 
