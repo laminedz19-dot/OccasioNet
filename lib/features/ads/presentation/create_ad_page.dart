@@ -39,6 +39,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
   List<Map<String, dynamic>> _approvedPaymentRequests = [];
   String? _selectedPaymentRequestId;
   bool _paymentRequestLocked = false;
+  bool _paymentRequestsLoaded = false;
   String _condition = 'good';
   bool _loading = true;
   bool _saving = false;
@@ -120,23 +121,20 @@ class _CreateAdPageState extends State<CreateAdPage> {
           })
           .toList();
       final selectedId = _selectedPaymentRequestId;
-      if (selectedId != null &&
-          !available.any((payment) => payment['id']?.toString() == selectedId)) {
-        available.add({
-          'id': selectedId,
-          'amount_dzd': null,
-          'payment_method': null,
-          'status': 'consumed',
-        });
-      }
+      final selectedMatches = available
+          .where((payment) => payment['id']?.toString() == selectedId)
+          .toList();
       if (!mounted) return;
       setState(() {
         _approvedPaymentRequests = available;
+        _paymentRequestsLoaded = true;
         if (selectedId != null) {
-          final selected = available.firstWhere(
-            (payment) => payment['id']?.toString() == selectedId,
-          );
-          _paymentRequestLocked = selected['status'] == 'consumed';
+          if (selectedMatches.isEmpty) {
+            _selectedPaymentRequestId = null;
+            _paymentRequestLocked = false;
+          } else {
+            _paymentRequestLocked = selectedMatches.first['status'] == 'consumed';
+          }
         }
       });
     } catch (_) {
@@ -198,17 +196,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
           .where((payment) => payment['id']?.toString() == paymentRequestId)
           .toList();
       final selectedPayment = selectedPayments.isEmpty ? null : selectedPayments.first;
-      if (paymentRequestId != null && selectedPayment == null) {
-        _approvedPaymentRequests = [
-          ..._approvedPaymentRequests,
-          {
-            'id': paymentRequestId,
-            'amount_dzd': null,
-            'payment_method': null,
-            'status': 'consumed',
-          },
-        ];
-      }
+      final keepPaymentSelection = paymentRequestId != null &&
+          (!_paymentRequestsLoaded || selectedPayment != null);
       if (!mounted) return;
       setState(() {
         _title.text = row['title']?.toString() ?? '';
@@ -220,9 +209,9 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _communes = communes;
         _communeId = row['commune_id']?.toString();
         _existingImageUrls = images;
-        _selectedPaymentRequestId = paymentRequestId;
-        _paymentRequestLocked = paymentRequestId != null &&
-            (selectedPayment == null || selectedPayment['status'] == 'consumed');
+        _selectedPaymentRequestId = keepPaymentSelection ? paymentRequestId : null;
+        _paymentRequestLocked = keepPaymentSelection &&
+            (!_paymentRequestsLoaded || selectedPayment?['status'] == 'consumed');
         _loading = false;
       });
     } catch (_) {
