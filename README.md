@@ -40,7 +40,7 @@ flutter build apk --debug
 flutter build web
 ```
 
-Apply hosted database migrations only after reviewing them and receiving explicit approval. GitHub Actions validates SQL syntax, Flutter analysis, tests, Android debug APK builds and the web build on pull requests and `main`.
+Apply hosted database migrations only after reviewing them and receiving explicit approval. GitHub Actions validates SQL syntax, Flutter analysis and tests on pull requests and `main`. CI does not build or upload APK, AAB or Web artifacts.
 
 Before deploying database changes, read [the Supabase migration deployment notes](supabase/MIGRATION_DEPLOYMENT.md). Do not replay the historical migrations against the existing hosted project without reconciling its migration history first.
 
