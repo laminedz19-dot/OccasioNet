@@ -167,6 +167,32 @@ class _MyListingsPageState extends State<MyListingsPage> {
     }
   }
 
+  Future<bool> _removeDraftStorageImages({
+    required dynamic rawImages,
+    required String userId,
+    required String listingId,
+  }) async {
+    if (rawImages is! List) return true;
+    final paths = <String>[];
+    for (final value in rawImages) {
+      final uri = Uri.tryParse(value?.toString() ?? '');
+      final segments = uri?.pathSegments ?? const <String>[];
+      final bucketIndex = segments.indexOf('ad-images');
+      if (bucketIndex < 0 || bucketIndex + 1 >= segments.length) continue;
+      final path = segments.skip(bucketIndex + 1).join('/');
+      if (path.startsWith('$userId/$listingId/')) {
+        paths.add(path);
+      }
+    }
+    if (paths.isEmpty) return true;
+    try {
+      await Supabase.instance.client.storage.from('ad-images').remove(paths);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _deleteDraft(Map<String, dynamic> listing) async {
     if (_deleting || listing['status'] != 'draft') return;
     final confirmed = await showDialog<bool>(
@@ -214,8 +240,20 @@ class _MyListingsPageState extends State<MyListingsPage> {
         await _refresh();
         return;
       }
+      final storageCleaned = await _removeDraftStorageImages(
+        rawImages: listing['image_urls'],
+        userId: user.id,
+        listingId: listing['id'].toString(),
+      );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isArabic ? 'حُذفت المسودة.' : 'Brouillon supprimé.')),
+        SnackBar(
+          content: Text(storageCleaned
+              ? (isArabic ? 'حُذفت المسودة وصورها.' : 'Brouillon et photos supprimés.')
+              : (isArabic
+                  ? 'حُذفت المسودة، لكن تعذر تنظيف بعض الصور من التخزين.'
+                  : 'Brouillon supprimé, mais certaines photos n’ont pas pu être nettoyées du stockage.')),
+        ),
       );
       await _refresh();
     } on PostgrestException catch (error) {
