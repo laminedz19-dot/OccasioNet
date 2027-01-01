@@ -117,7 +117,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
             final status = row['status']?.toString();
             final consumedListingId = row['consumed_listing_id']?.toString();
             return (status == 'approved' && consumedListingId == null) ||
-                (status == 'consumed' && consumedListingId == _draftAdId);
+                (status == 'consumed' && _draftAdId != null && consumedListingId == _draftAdId);
           })
           .toList();
       final selectedId = _selectedPaymentRequestId;
