@@ -27,13 +27,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   void _reload() {
-    _listings = _client
-        .from('listings')
-        .select('id,title,status,price_dzd,price,created_at,seller_id,payment_request_id')
-        .inFilter('status', ['draft', 'rejected', 'hidden_by_admin'])
-        .order('created_at', ascending: false)
-        .limit(100)
-        .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+    _listings = _loadListings();
     _reports = _client
         .from('listing_reports')
         .select('id,listing_id,reporter_id,reason,details,status,created_at,listings(title,status)')
@@ -48,6 +42,39 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         .order('created_at', ascending: false)
         .limit(200)
         .then((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<List<Map<String, dynamic>>> _loadListings() async {
+    final rows = await _client
+        .from('listings')
+        .select('id,title,status,price_dzd,price,created_at,seller_id,payment_request_id')
+        .inFilter('status', ['draft', 'rejected', 'hidden_by_admin'])
+        .order('created_at', ascending: false)
+        .limit(100);
+    final items = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    final paymentIds = items
+        .map((row) => row['payment_request_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (paymentIds.isEmpty) {
+      return items.map((row) => {...row, 'payment_request': null}).toList();
+    }
+
+    final payments = await _client
+        .from('payment_requests')
+        .select('id,user_id,status,amount_dzd,consumed_listing_id')
+        .inFilter('id', paymentIds);
+    final paymentById = {
+      for (final payment in payments)
+        payment['id'].toString(): Map<String, dynamic>.from(payment),
+    };
+    return items.map((row) {
+      return {
+        ...row,
+        'payment_request': paymentById[row['payment_request_id']?.toString()],
+      };
+    }).toList();
   }
 
   Future<List<Map<String, dynamic>>> _loadPayments() async {
@@ -208,8 +235,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             itemBuilder: (context, index) {
               final row = rows[index];
               final status = row['status']?.toString() ?? '';
-              final hasPaymentRequest = row['payment_request_id'] != null;
-              final requiresPayment = status == 'draft' || status == 'rejected';
+              final payment = row['payment_request'] is Map
+                  ? Map<String, dynamic>.from(row['payment_request'] as Map)
+                  : null;
+              final paymentBelongsToSeller = payment?['user_id']?.toString() ==
+                  row['seller_id']?.toString();
+              final paymentApproved = payment?['status'] == 'approved' &&
+                  paymentBelongsToSeller &&
+                  payment?['consumed_listing_id'] == null;
+              final paymentConsumedHere = payment?['status'] == 'consumed' &&
+                  paymentBelongsToSeller &&
+                  payment?['consumed_listing_id']?.toString() == row['id']?.toString();
+              final legacyRestore = status == 'hidden_by_admin' &&
+                  row['payment_request_id'] == null;
+              final canPublish = paymentApproved || paymentConsumedHere || legacyRestore;
+              final requiresPayment = status == 'draft' || status == 'rejected' ||
+                  (status == 'hidden_by_admin' && row['payment_request_id'] != null);
               final price = (row['price_dzd'] as num?) ?? (row['price'] as num?) ?? 0;
               return Card(
                 child: Padding(
@@ -222,14 +263,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       const SizedBox(height: 5),
                       Text(
                         '${price.toStringAsFixed(0)} دج · $status · ${_date(row['created_at'])}'
-                        '${requiresPayment && !hasPaymentRequest ? (isArabic ? '\\nيتطلب طلب دفع مقبولاً قبل النشر' : '\\nAn approved payment request is required') : ''}',
+                        '${requiresPayment && !canPublish ? (isArabic ? '\\nيتطلب طلب دفع مقبولاً قبل النشر' : '\\nAn approved payment request is required') : ''}',
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         children: [
                           FilledButton.icon(
-                            onPressed: _working || (requiresPayment && !hasPaymentRequest) ? null : () => _confirmAndRun(
+                            onPressed: _working || !canPublish ? null : () => _confirmAndRun(
                               title: isArabic ? 'نشر الإعلان؟' : 'Publier l’annonce ?',
                               message: isArabic ? 'سيصبح الإعلان ظاهراً لجميع المستخدمين.' : 'L’annonce sera visible par tous.',
                               actionLabel: row['status'] == 'hidden_by_admin'
