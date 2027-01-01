@@ -434,6 +434,30 @@ class _CreateAdPageState extends State<CreateAdPage> {
     }
   }
 
+  Future<void> _cleanupUploadedImageUrls({
+    required List<String> imageUrls,
+    required String userId,
+    required String listingId,
+  }) async {
+    final paths = <String>[];
+    for (final imageUrl in imageUrls) {
+      final uri = Uri.tryParse(imageUrl);
+      final segments = uri?.pathSegments ?? const <String>[];
+      final bucketIndex = segments.indexOf('ad-images');
+      if (bucketIndex < 0 || bucketIndex + 1 >= segments.length) continue;
+      final path = segments.skip(bucketIndex + 1).join('/');
+      if (path.startsWith('$userId/$listingId/')) {
+        paths.add(path);
+      }
+    }
+    if (paths.isEmpty) return;
+    try {
+      await _client.storage.from('ad-images').remove(paths);
+    } catch (_) {
+      // Preserve the original database error; cleanup can be retried separately.
+    }
+  }
+
   Future<void> _saveDraft() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedImages.isEmpty && _draftAdId == null) {
@@ -497,16 +521,25 @@ class _CreateAdPageState extends State<CreateAdPage> {
           listingId: _draftAdId!,
           userId: user.id,
         );
-        final updatedImages = await _client
-            .from('listings')
-            .update({'image_urls': [..._existingImageUrls, ...imageUrls]})
-            .eq('id', _draftAdId!)
-            .eq('seller_id', user.id)
-            .eq('status', 'draft')
-            .select('id')
-            .maybeSingle();
-        if (updatedImages == null) {
-          throw StateError('Draft image update was not accepted.');
+        try {
+          final updatedImages = await _client
+              .from('listings')
+              .update({'image_urls': [..._existingImageUrls, ...imageUrls]})
+              .eq('id', _draftAdId!)
+              .eq('seller_id', user.id)
+              .eq('status', 'draft')
+              .select('id')
+              .maybeSingle();
+          if (updatedImages == null) {
+            throw StateError('Draft image update was not accepted.');
+          }
+        } catch (_) {
+          await _cleanupUploadedImageUrls(
+            imageUrls: imageUrls,
+            userId: user.id,
+            listingId: _draftAdId!,
+          );
+          rethrow;
         }
       }
 
