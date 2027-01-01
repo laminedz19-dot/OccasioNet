@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/validation/algerian_phone.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({this.initialSignUp = true, this.onAuthenticated, super.key});
@@ -32,17 +33,6 @@ class _AuthPageState extends State<AuthPage> {
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  String? _normalizeAlgerianPhone(String value) {
-    final digits = value.replaceAll(RegExp(r'[^0-9+]'), '');
-    if (RegExp(r'^0[567][0-9]{8}$').hasMatch(digits)) {
-      return '+213${digits.substring(1)}';
-    }
-    if (RegExp(r'^[+]213[567][0-9]{8}$').hasMatch(digits)) {
-      return digits;
-    }
-    return null;
   }
 
   String _friendlyError(Object error) {
@@ -177,7 +167,7 @@ class _AuthPageState extends State<AuthPage> {
       }
       final auth = Supabase.instance.client.auth;
       if (_isSignUp) {
-        final phone = _normalizeAlgerianPhone(_phoneController.text)!;
+        final phone = AlgerianPhone.normalize(_phoneController.text)!;
         final response = await auth.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
@@ -293,7 +283,7 @@ class _AuthPageState extends State<AuthPage> {
                             if (value == null || value.trim().isEmpty) {
                               return 'رقم الهاتف إجباري.';
                             }
-                            if (_normalizeAlgerianPhone(value) == null) {
+                            if (AlgerianPhone.normalize(value) == null) {
                               return 'أدخل رقماً جزائرياً صحيحاً يبدأ بـ 05 أو 06 أو 07.';
                             }
                             return null;
