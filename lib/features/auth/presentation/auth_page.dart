@@ -4,9 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/app_config.dart';
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({this.initialSignUp = true, super.key});
+  const AuthPage({this.initialSignUp = true, this.onAuthenticated, super.key});
 
   final bool initialSignUp;
+  final VoidCallback? onAuthenticated;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -60,6 +61,56 @@ class _AuthPageState extends State<AuthPage> {
     return 'تعذر إتمام العملية. تحقق من الاتصال والبيانات ثم أعد المحاولة.';
   }
 
+  Future<void> _resendConfirmation() async {
+    final email = _emailController.text.trim();
+    final at = email.indexOf('@');
+    final validEmail = at > 0 &&
+        at == email.lastIndexOf('@') &&
+        email.substring(at + 1).contains('.') &&
+        !email.contains(' ');
+    if (!validEmail) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل بريدك الإلكتروني الصحيح أولاً.')),
+      );
+      return;
+    }
+    if (!AppConfig.hasSupabaseConfiguration) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('خدمة الحسابات غير مهيأة حالياً.')),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.signup,
+        email: email,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('إذا كان الحساب ينتظر التأكيد، فستصلك رسالة جديدة. افحص الوارد والرسائل غير المرغوب فيها.'),
+          duration: Duration(seconds: 6),
+        ),
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      final message = error.message.toLowerCase().contains('rate limit')
+          ? 'أرسلت طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.'
+          : _friendlyError(error);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_friendlyError(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
@@ -94,14 +145,26 @@ class _AuthPageState extends State<AuthPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
         );
-        if (response.session != null) Navigator.of(context).pop();
+        if (response.session != null) {
+          final onAuthenticated = widget.onAuthenticated;
+          if (onAuthenticated != null) {
+            onAuthenticated();
+          } else {
+            Navigator.of(context).pop();
+          }
+        }
       } else {
         await auth.signInWithPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
         if (!mounted) return;
-        Navigator.of(context).pop();
+        final onAuthenticated = widget.onAuthenticated;
+        if (onAuthenticated != null) {
+          onAuthenticated();
+        } else {
+          Navigator.of(context).pop();
+        }
       }
     } on AuthException catch (error) {
       if (mounted) {
@@ -259,6 +322,12 @@ class _AuthPageState extends State<AuthPage> {
                               : 'ليس لديك حساب؟ أنشئ حساباً جديداً',
                         ),
                       ),
+                      if (_isSignUp)
+                        TextButton.icon(
+                          onPressed: _isLoading ? null : _resendConfirmation,
+                          icon: const Icon(Icons.mark_email_unread_outlined),
+                          label: const Text('إعادة إرسال رسالة تأكيد البريد'),
+                        ),
                       if (!_isSignUp)
                         const Text(
                           'رقم الهاتف يُطلب عند إنشاء الحساب فقط. الدخول يكون بالبريد الإلكتروني.',

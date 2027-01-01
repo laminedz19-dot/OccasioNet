@@ -151,51 +151,58 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void _openAccount(BuildContext context) {
+  void _openProtectedPage(
+    BuildContext context,
+    WidgetBuilder pageBuilder,
+  ) {
     final signedIn = _configured &&
         Supabase.instance.client.auth.currentUser != null;
+    if (signedIn) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: pageBuilder),
+      );
+      return;
+    }
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => signedIn
-            ? ProfilePage(locale: widget.locale)
-            : const AuthPage(),
+        builder: (_) => AuthPage(
+          onAuthenticated: () {
+            Navigator.of(context).pop();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: pageBuilder),
+            );
+          },
+        ),
       ),
+    );
+  }
+
+  void _openAccount(BuildContext context) {
+    _openProtectedPage(
+      context,
+      (_) => ProfilePage(locale: widget.locale),
     );
   }
 
   void _openCreateAd(BuildContext context) {
-    final signedIn = _configured &&
-        Supabase.instance.client.auth.currentUser != null;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => signedIn
-            ? CreateAdPage(locale: widget.locale)
-            : const AuthPage(),
-      ),
+    _openProtectedPage(
+      context,
+      (_) => CreateAdPage(locale: widget.locale),
     );
   }
 
   void _openMessages(BuildContext context) {
-    final signedIn = _configured &&
-        Supabase.instance.client.auth.currentUser != null;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => signedIn
-            ? MessagingPage(locale: widget.locale)
-            : const AuthPage(),
-      ),
+    _openProtectedPage(
+      context,
+      (_) => MessagingPage(locale: widget.locale),
     );
   }
 
   void _openFavorites(BuildContext context) {
-    final signedIn = _configured &&
-        Supabase.instance.client.auth.currentUser != null;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => signedIn
-            ? FavoritesPage(locale: widget.locale)
-            : const AuthPage(),
-      ),
+    _openProtectedPage(
+      context,
+      (_) => FavoritesPage(locale: widget.locale),
     );
   }
 
