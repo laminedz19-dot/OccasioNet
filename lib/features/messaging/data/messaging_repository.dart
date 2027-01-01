@@ -122,6 +122,34 @@ class MessagingRepository {
     });
   }
 
+  Future<bool> isUserBlocked(String otherUserId) async {
+    final row = await _client
+        .from('user_blocks')
+        .select('blocked_user_id')
+        .eq('blocker_id', _userId)
+        .eq('blocked_user_id', otherUserId)
+        .maybeSingle();
+    return row != null;
+  }
+
+  Future<void> blockUser(String otherUserId) async {
+    if (otherUserId == _userId) {
+      throw StateError('You cannot block yourself.');
+    }
+    await _client.from('user_blocks').insert({
+      'blocker_id': _userId,
+      'blocked_user_id': otherUserId,
+    });
+  }
+
+  Future<void> unblockUser(String otherUserId) async {
+    await _client
+        .from('user_blocks')
+        .delete()
+        .eq('blocker_id', _userId)
+        .eq('blocked_user_id', otherUserId);
+  }
+
   Future<void> sendMessage(String conversationId, String body) async {
     final text = body.trim();
     if (text.isEmpty || text.length > 2000) {
