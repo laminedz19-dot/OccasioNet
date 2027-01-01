@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -7,7 +5,6 @@ import 'app/occasionet_app.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/presentation/password_recovery_page.dart';
 
-StreamSubscription<AuthState>? _authStateSubscription;
 bool _passwordRecoveryRouteOpen = false;
 
 void _openPasswordRecovery() {
@@ -43,7 +40,7 @@ Future<void> main() async {
 
     // Subscribe before runApp so recovery links received during app startup
     // are not missed while the navigator is being created.
-    _authStateSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+    Supabase.instance.client.auth.onAuthStateChange.listen(
       (state) {
         if (state.event == AuthChangeEvent.passwordRecovery) {
           _openPasswordRecovery();
