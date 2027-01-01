@@ -85,6 +85,7 @@ class _HomePageState extends State<HomePage> {
         )
         .eq('status', 'published')
         .order('created_at', ascending: false)
+        .order('id', ascending: true)
         .limit(60);
     _hasMoreAds = rows.length == 60;
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
@@ -108,6 +109,7 @@ class _HomePageState extends State<HomePage> {
           )
           .eq('status', 'published')
           .order('created_at', ascending: false)
+          .order('id', ascending: true)
           .range(start, start + 59);
       final next = rows.map((row) => Map<String, dynamic>.from(row)).toList();
       if (!mounted || generation != _adsGeneration) return;
