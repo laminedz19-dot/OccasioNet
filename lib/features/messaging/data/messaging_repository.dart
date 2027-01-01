@@ -122,14 +122,21 @@ class MessagingRepository {
     });
   }
 
-  Future<bool> isUserBlocked(String otherUserId) async {
-    final row = await _client
-        .from('user_blocks')
-        .select('blocked_user_id')
-        .eq('blocker_id', _userId)
-        .eq('blocked_user_id', otherUserId)
-        .maybeSingle();
-    return row != null;
+  Future<Map<String, bool>> getConversationBlockStatus(
+    String conversationId,
+  ) async {
+    final response = await _client.rpc(
+      'get_conversation_block_status',
+      params: {'p_conversation_id': conversationId},
+    );
+    if (response is! List || response.isEmpty || response.first is! Map) {
+      throw StateError('Conversation block status is unavailable.');
+    }
+    final row = Map<String, dynamic>.from(response.first as Map);
+    return {
+      'blocked_by_me': row['blocked_by_me'] == true,
+      'blocked_me': row['blocked_me'] == true,
+    };
   }
 
   Future<void> blockUser(String otherUserId) async {
