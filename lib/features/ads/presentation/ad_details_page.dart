@@ -8,9 +8,15 @@ import '../../messaging/presentation/chat_page.dart';
 import '../../profile/presentation/public_seller_page.dart';
 
 class AdDetailsPage extends StatefulWidget {
-  const AdDetailsPage({required this.adId, required this.locale, super.key});
+  const AdDetailsPage({
+    required this.adId,
+    required this.locale,
+    this.ownerView = false,
+    super.key,
+  });
   final String adId;
   final Locale locale;
+  final bool ownerView;
   @override
   State<AdDetailsPage> createState() => _AdDetailsPageState();
 }
@@ -26,7 +32,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
   void initState() {
     super.initState();
     _ad = _loadAd();
-    _loadFavoriteState();
+    if (!widget.ownerView) _loadFavoriteState();
   }
 
   Future<Map<String, dynamic>?> _loadAd() async {
@@ -443,39 +449,41 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     child: Scaffold(
       appBar: AppBar(
         title: Text(isArabic ? 'تفاصيل الإعلان' : 'Détails de l’annonce'),
-        actions: [
-          IconButton(
-            tooltip: isArabic
-                ? (_isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة')
-                : (_isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'),
-            onPressed: _favoriteLoading ? null : _toggleFavorite,
-            icon: _favoriteLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
-          ),
-          PopupMenuButton<String>(
-            tooltip: isArabic ? 'خيارات الإعلان' : 'Options de l’annonce',
-            onSelected: (value) {
-              if (value == 'report') _reportListing();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'report',
-                child: Row(
-                  children: [
-                    const Icon(Icons.flag_outlined),
-                    const SizedBox(width: 10),
-                    Text(isArabic ? 'الإبلاغ عن الإعلان' : 'Signaler l’annonce'),
+        actions: widget.ownerView
+            ? const []
+            : [
+                IconButton(
+                  tooltip: isArabic
+                      ? (_isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة')
+                      : (_isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'),
+                  onPressed: _favoriteLoading ? null : _toggleFavorite,
+                  icon: _favoriteLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: isArabic ? 'خيارات الإعلان' : 'Options de l’annonce',
+                  onSelected: (value) {
+                    if (value == 'report') _reportListing();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'report',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.flag_outlined),
+                          const SizedBox(width: 10),
+                          Text(isArabic ? 'الإبلاغ عن الإعلان' : 'Signaler l’annonce'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
       ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _ad,
