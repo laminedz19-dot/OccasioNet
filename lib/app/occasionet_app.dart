@@ -27,6 +27,7 @@ class _OccasionetAppState extends State<OccasionetApp> {
         _locale = _locale.languageCode == 'ar'
             ? const Locale('fr')
             : const Locale('ar');
+        OccasionetApp.currentLocale = _locale;
       });
 
   @override
