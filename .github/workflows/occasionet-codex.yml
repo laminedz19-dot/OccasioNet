@@ -1,0 +1,63 @@
+name: OccasioNet AI Development
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "المهمة التطويرية المطلوبة من وكيل Codex"
+        required: true
+        type: string
+      base_branch:
+        description: "الفرع الذي ستُفتح نحوه PR"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: occasionet-codex-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  codex:
+    if: github.actor == 'laminedz19-dot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout requested base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Codex safely
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/occasionet-maintenance.md
+          sandbox: workspace-write
+          safety-strategy: drop-sudo
+          output-file: codex-summary.md
+          allow-users: laminedz19-dot
+        env:
+          OCCASIONET_TASK: ${{ inputs.task }}
+
+      - name: Create a pull request with the proposed changes
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          base: ${{ inputs.base_branch }}
+          branch: automation/codex-${{ github.run_id }}
+          delete-branch: true
+          commit-message: "chore(ai): ${{ inputs.task }}"
+          title: "AI proposal: ${{ inputs.task }}"
+          body: |
+            هذا طلب دمج مقترح أنشأه وكيل Codex ضمن سير العمل الآلي.
+
+            - لا يتم الدمج تلقائياً.
+            - يجب أن تنجح اختبارات Flutter وCI قبل المراجعة.
+            - راجع ملخص Codex والتغييرات قبل الدمج.
