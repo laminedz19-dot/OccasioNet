@@ -28,6 +28,7 @@ After the baseline/history is reconciled and backed up, the intended follow-on s
 11. `20270101000600_listing_reviews.sql`
 12. `20270101000700_user_blocks.sql`
 13. `20270101000800_user_ban_enforcement.sql`
+14. `20270101000900_consume_payment_on_listing_publish.sql`
 
 This list is a proposed order, not an authorization to deploy.
 
