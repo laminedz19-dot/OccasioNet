@@ -119,8 +119,26 @@ class _CreateAdPageState extends State<CreateAdPage> {
                 (status == 'consumed' && consumedListingId == _draftAdId);
           })
           .toList();
+      final selectedId = _selectedPaymentRequestId;
+      if (selectedId != null &&
+          !available.any((payment) => payment['id']?.toString() == selectedId)) {
+        available.add({
+          'id': selectedId,
+          'amount_dzd': null,
+          'payment_method': null,
+          'status': 'consumed',
+        });
+      }
       if (!mounted) return;
-      setState(() => _approvedPaymentRequests = available);
+      setState(() {
+        _approvedPaymentRequests = available;
+        if (selectedId != null) {
+          final selected = available.firstWhere(
+            (payment) => payment['id']?.toString() == selectedId,
+          );
+          _paymentRequestLocked = selected['status'] == 'consumed';
+        }
+      });
     } catch (_) {
       // Payment selection is optional; keep draft creation available.
     }
