@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ads/presentation/ad_details_page.dart';
 import '../../ads/presentation/create_ad_page.dart';
+import '../../payments/presentation/payment_requests_page.dart';
 
 class MyListingsPage extends StatefulWidget {
   const MyListingsPage({required this.locale, super.key});
@@ -325,6 +326,15 @@ class _MyListingsPageState extends State<MyListingsPage> {
         appBar: AppBar(
           title: Text(isArabic ? 'إعلاناتي' : 'Mes annonces'),
           actions: [
+            IconButton(
+              tooltip: isArabic ? 'طلبات الدفع' : 'Paiements',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PaymentRequestsPage(locale: widget.locale),
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined),
+            ),
             IconButton(
               tooltip: isArabic ? 'تحديث' : 'Actualiser',
               onPressed: _deleting ? null : _refresh,
