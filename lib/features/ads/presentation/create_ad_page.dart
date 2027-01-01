@@ -175,6 +175,11 @@ class _CreateAdPageState extends State<CreateAdPage> {
       final images = rawImages is List
           ? rawImages.map((value) => value.toString()).where((value) => value.isNotEmpty).toList()
           : <String>[];
+      final paymentRequestId = row['payment_request_id']?.toString();
+      final selectedPayments = _approvedPaymentRequests
+          .where((payment) => payment['id']?.toString() == paymentRequestId)
+          .toList();
+      final selectedPayment = selectedPayments.isEmpty ? null : selectedPayments.first;
       if (!mounted) return;
       setState(() {
         _title.text = row['title']?.toString() ?? '';
@@ -186,10 +191,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _communes = communes;
         _communeId = row['commune_id']?.toString();
         _existingImageUrls = images;
-        _selectedPaymentRequestId = row['payment_request_id']?.toString();
-        final selectedPayment = _approvedPaymentRequests.where((payment) =>
-            payment['id']?.toString() == _selectedPaymentRequestId).firstOrNull;
-        _paymentRequestLocked = _selectedPaymentRequestId != null &&
+        _selectedPaymentRequestId = paymentRequestId;
+        _paymentRequestLocked = paymentRequestId != null &&
             (selectedPayment == null || selectedPayment['status'] == 'consumed');
         _loading = false;
       });
