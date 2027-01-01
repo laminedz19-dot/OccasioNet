@@ -180,6 +180,17 @@ class _CreateAdPageState extends State<CreateAdPage> {
           .where((payment) => payment['id']?.toString() == paymentRequestId)
           .toList();
       final selectedPayment = selectedPayments.isEmpty ? null : selectedPayments.first;
+      if (paymentRequestId != null && selectedPayment == null) {
+        _approvedPaymentRequests = [
+          ..._approvedPaymentRequests,
+          {
+            'id': paymentRequestId,
+            'amount_dzd': null,
+            'payment_method': null,
+            'status': 'consumed',
+          },
+        ];
+      }
       if (!mounted) return;
       setState(() {
         _title.text = row['title']?.toString() ?? '';
@@ -844,15 +855,15 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                 ),
                                 ..._approvedPaymentRequests.map((payment) {
                                   final id = payment['id']?.toString();
-                                  final amount = payment['amount_dzd']?.toString() ?? '500';
+                                  final amount = payment['amount_dzd']?.toString();
                                   final method = payment['payment_method']?.toString() ?? '';
                                   final consumed = payment['status'] == 'consumed';
+                                  final label = amount == null
+                                      ? (isArabic ? 'طلب دفع مرتبط بهذا الإعلان' : 'Paiement déjà lié à cette annonce')
+                                      : '$amount دج · $method${consumed ? (isArabic ? ' · مستعمل' : ' · Utilisé') : ''}';
                                   return DropdownMenuItem<String?>(
                                     value: id,
-                                    child: Text(
-                                      '$amount دج · $method${consumed ? (isArabic ? ' · مستعمل' : ' · Utilisé') : ''}',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    child: Text(label, overflow: TextOverflow.ellipsis),
                                   );
                                 }),
                               ],
