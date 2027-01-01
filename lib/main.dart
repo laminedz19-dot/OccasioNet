@@ -23,7 +23,7 @@ void _openPasswordRecovery() {
     navigator
         .push(
           MaterialPageRoute<void>(
-            builder: (_) => const PasswordRecoveryPage(locale: Locale('ar')),
+            builder: (_) => PasswordRecoveryPage(locale: OccasionetApp.currentLocale),
           ),
         )
         .whenComplete(() => _passwordRecoveryRouteOpen = false);
