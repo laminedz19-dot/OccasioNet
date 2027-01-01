@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../ads/presentation/my_listings_page.dart';
+import '../../notifications/presentation/notifications_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({required this.locale, super.key});
@@ -55,13 +56,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
       final profile = await client
           .from('profiles')
-          .select('full_name, phone')
+          .select('display_name, phone')
           .eq('id', user.id)
           .maybeSingle();
 
       if (!mounted) return;
       _nameController.text =
-          (profile?['full_name'] as String?) ??
+          (profile?['display_name'] as String?) ??
           (user.userMetadata?['full_name'] as String?) ??
           '';
       _phone = (profile?['phone'] as String?) ??
@@ -87,7 +88,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final name = _nameController.text.trim();
       await Supabase.instance.client
           .from('profiles')
-          .update({'full_name': name})
+          .update({'display_name': name})
           .eq('id', user.id);
 
       await Supabase.instance.client.auth.updateUser(
@@ -144,6 +145,17 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(isArabic ? 'حسابي' : 'Mon compte'),
+          actions: [
+            IconButton(
+              tooltip: isArabic ? 'الإشعارات' : 'Notifications',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NotificationsPage(locale: widget.locale),
+                ),
+              ),
+              icon: const Icon(Icons.notifications_outlined),
+            ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
