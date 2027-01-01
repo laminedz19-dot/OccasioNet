@@ -32,6 +32,7 @@ class _ChatPageState extends State<ChatPage> {
   bool _reviewBusy = false;
   bool _blockBusy = false;
   bool _blockedByMe = false;
+  bool _blockedMe = false;
   String? _otherUserId;
   String? _reviewListingId;
   String? _reviewSellerId;
@@ -99,11 +100,14 @@ class _ChatPageState extends State<ChatPage> {
       final sellerId = conversation['seller_id']?.toString();
       if (buyerId == null || sellerId == null) return;
       final otherUserId = buyerId == userId ? sellerId : buyerId;
-      final blocked = await _repository.isUserBlocked(otherUserId);
+      final blockStatus = await _repository.getConversationBlockStatus(
+        widget.conversationId,
+      );
       if (!mounted) return;
       setState(() {
         _otherUserId = otherUserId;
-        _blockedByMe = blocked;
+        _blockedByMe = blockStatus['blocked_by_me'] ?? false;
+        _blockedMe = blockStatus['blocked_me'] ?? false;
       });
 
       final listing = conversation['listings'];
@@ -263,7 +267,7 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _send() async {
     if (_sending) return;
     final body = _controller.text.trim();
-    if (body.isEmpty) return;
+    if (body.isEmpty || _blockedByMe || _blockedMe) return;
     setState(() => _sending = true);
     try {
       await _repository.sendMessage(widget.conversationId, body);
@@ -351,15 +355,19 @@ class _ChatPageState extends State<ChatPage> {
         ),
         body: Column(
           children: [
-            if (_blockedByMe)
+            if (_blockedByMe || _blockedMe)
               Material(
                 color: Theme.of(context).colorScheme.errorContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    isArabic
-                        ? 'لقد حظرت هذا المستخدم. ألغِ الحظر لإرسال الرسائل مجدداً.'
-                        : 'Vous avez bloqué cet utilisateur. Débloquez-le pour envoyer des messages.',
+                    _blockedByMe
+                        ? (isArabic
+                            ? 'لقد حظرت هذا المستخدم. ألغِ الحظر لإرسال الرسائل مجدداً.'
+                            : 'Vous avez bloqué cet utilisateur. Débloquez-le pour envoyer des messages.')
+                        : (isArabic
+                            ? 'قام هذا المستخدم بحظرك. لا يمكنك إرسال رسائل جديدة إليه.'
+                            : 'Cet utilisateur vous a bloqué. Vous ne pouvez plus lui envoyer de messages.'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -455,7 +463,7 @@ class _ChatPageState extends State<ChatPage> {
                   children: [
                     Expanded(
                       child: TextField(
-                        enabled: !_blockedByMe,
+                        enabled: !_blockedByMe && !_blockedMe,
                         controller: _controller,
                         minLines: 1,
                         maxLines: 4,
@@ -471,7 +479,7 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                     const SizedBox(width: 8),
                     IconButton.filled(
-                      onPressed: _sending || _blockedByMe ? null : _send,
+                      onPressed: _sending || _blockedByMe || _blockedMe ? null : _send,
                       tooltip: isArabic ? 'إرسال' : 'Envoyer',
                       icon: _sending
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
