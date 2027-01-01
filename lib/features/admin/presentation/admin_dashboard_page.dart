@@ -377,14 +377,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               message: isArabic ? 'سيتم إخفاء الإعلان عن التصفح العام وإغلاق البلاغ.' : 'L’annonce sera masquée et le signalement clôturé.',
                               actionLabel: isArabic ? 'إخفاء' : 'Masquer',
                               action: () async {
-                                await _client.from('listings').update({
-                                  'status': 'hidden_by_admin',
-                                }).eq('id', row['listing_id'].toString());
-                                await _client.from('listing_reports').update({
-                                  'status': 'reviewed',
-                                  'reviewed_by': _client.auth.currentUser!.id,
-                                  'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-                                }).eq('id', row['id'].toString());
+                                await _client.rpc(
+                                  'admin_hide_listing_and_review_report',
+                                  params: {'p_report_id': row['id'].toString()},
+                                );
                               },
                             ),
                             icon: const Icon(Icons.visibility_off_outlined),
