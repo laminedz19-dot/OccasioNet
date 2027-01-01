@@ -12,7 +12,7 @@ security definer
 set search_path = ''
 as $$
   select
-    p.display_name,
+    p.full_name,
     count(l.id)::bigint,
     p.created_at
   from public.profiles p
@@ -20,7 +20,7 @@ as $$
     on l.seller_id = p.id
    and l.status = 'published'
   where p.id = p_seller_id
-  group by p.id, p.display_name, p.created_at;
+  group by p.id, p.full_name, p.created_at;
 $$;
 
 revoke all on function public.get_public_seller_profile(uuid) from public;
