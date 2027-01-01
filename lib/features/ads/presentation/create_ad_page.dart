@@ -9,6 +9,7 @@ import '../../categories/data/category_repository.dart';
 import '../../categories/domain/category.dart';
 import '../../locations/data/location_repository.dart';
 import '../../locations/domain/wilaya.dart';
+import '../../payments/presentation/payment_requests_page.dart';
 
 class CreateAdPage extends StatefulWidget {
   const CreateAdPage({required this.locale, this.draftId, super.key});
@@ -35,6 +36,10 @@ class _CreateAdPageState extends State<CreateAdPage> {
   String? _categoryId;
   String? _wilayaCode;
   String? _communeId;
+  List<Map<String, dynamic>> _approvedPaymentRequests = [];
+  String? _selectedPaymentRequestId;
+  bool _paymentRequestLocked = false;
+  bool _paymentRequestsLoaded = false;
   String _condition = 'good';
   bool _loading = true;
   bool _saving = false;
@@ -78,6 +83,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _categories = results[0] as List<MarketplaceCategory>;
         _wilayas = results[1] as List<Wilaya>;
       });
+      await _loadAvailablePaymentRequests();
       if (_draftAdId != null) {
         await _loadDraft();
       } else if (mounted) {
@@ -92,6 +98,56 @@ class _CreateAdPageState extends State<CreateAdPage> {
             : 'Impossible de charger les catégories et les wilayas.';
       });
     }
+  }
+
+  Future<void> _loadAvailablePaymentRequests() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final rows = await _client
+          .from('payment_requests')
+          .select('id,amount_dzd,payment_method,status,consumed_listing_id')
+          .eq('user_id', user.id)
+          .inFilter('status', ['approved', 'consumed'])
+          .order('created_at', ascending: false)
+          .limit(100);
+      final available = rows
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) {
+            final status = row['status']?.toString();
+            final consumedListingId = row['consumed_listing_id']?.toString();
+            return (status == 'approved' && consumedListingId == null) ||
+                (status == 'consumed' && _draftAdId != null && consumedListingId == _draftAdId);
+          })
+          .toList();
+      final selectedId = _selectedPaymentRequestId;
+      final selectedMatches = available
+          .where((payment) => payment['id']?.toString() == selectedId)
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _approvedPaymentRequests = available;
+        _paymentRequestsLoaded = true;
+        if (selectedId != null) {
+          if (selectedMatches.isEmpty) {
+            _selectedPaymentRequestId = null;
+            _paymentRequestLocked = false;
+          } else {
+            _paymentRequestLocked = selectedMatches.first['status'] == 'consumed';
+          }
+        }
+      });
+    } catch (_) {
+      // Payment selection is optional; keep draft creation available.
+    }
+  }
+
+  void _openPaymentRequests() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentRequestsPage(locale: widget.locale),
+      ),
+    ).then((_) => _loadAvailablePaymentRequests());
   }
 
   Future<void> _loadDraft() async {
@@ -110,7 +166,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
     try {
       final row = await _client
           .from('listings')
-          .select('id,title,description,price_dzd,price,condition,category_id,wilaya_code,commune_id,image_urls,status')
+          .select('id,title,description,price_dzd,price,condition,category_id,wilaya_code,commune_id,image_urls,status,payment_request_id')
           .eq('id', _draftAdId!)
           .eq('seller_id', user.id)
           .eq('status', 'draft')
@@ -135,6 +191,13 @@ class _CreateAdPageState extends State<CreateAdPage> {
       final images = rawImages is List
           ? rawImages.map((value) => value.toString()).where((value) => value.isNotEmpty).toList()
           : <String>[];
+      final paymentRequestId = row['payment_request_id']?.toString();
+      final selectedPayments = _approvedPaymentRequests
+          .where((payment) => payment['id']?.toString() == paymentRequestId)
+          .toList();
+      final selectedPayment = selectedPayments.isEmpty ? null : selectedPayments.first;
+      final keepPaymentSelection = paymentRequestId != null &&
+          (!_paymentRequestsLoaded || selectedPayment != null);
       if (!mounted) return;
       setState(() {
         _title.text = row['title']?.toString() ?? '';
@@ -146,6 +209,9 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _communes = communes;
         _communeId = row['commune_id']?.toString();
         _existingImageUrls = images;
+        _selectedPaymentRequestId = keepPaymentSelection ? paymentRequestId : null;
+        _paymentRequestLocked = keepPaymentSelection &&
+            (!_paymentRequestsLoaded || selectedPayment?['status'] == 'consumed');
         _loading = false;
       });
     } catch (_) {
@@ -402,6 +468,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
         'price_dzd': price,
         'condition': _condition,
         'status': 'draft',
+        'payment_request_id': _selectedPaymentRequestId,
       };
       if (_draftAdId == null) {
         final row = await _client
@@ -451,7 +518,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
           title: Text(isArabic ? 'تم حفظ المسودة' : 'Brouillon enregistré'),
           content: Text(isArabic
               ? 'حُفظ إعلانك وصوره كمسودة في حسابك. لن يظهر للناس قبل استكمال إجراءات الدفع ومراجعة الإدارة.'
-              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront pas visibles avant le paiement et la validation administrative.'),
+              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront publiées qu’après association d’un paiement approuvé et validation administrative.'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -774,6 +841,72 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                   : null,
                             ),
                             const SizedBox(height: 22),
+                            Text(
+                              isArabic ? 'طلب الدفع (مطلوب للنشر)' : 'Paiement approuvé (requis pour publication)',
+                              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String?>(
+                              initialValue: _selectedPaymentRequestId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isArabic
+                                    ? 'اختيار طلب دفع مقبول لهذا الإعلان'
+                                    : 'Choisir un paiement approuvé pour cette annonce',
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text(isArabic ? 'بدون طلب دفع' : 'Aucun paiement'),
+                                ),
+                                ..._approvedPaymentRequests.map((payment) {
+                                  final id = payment['id']?.toString();
+                                  final amount = payment['amount_dzd']?.toString();
+                                  final method = payment['payment_method']?.toString() ?? '';
+                                  final consumed = payment['status'] == 'consumed';
+                                  final label = amount == null
+                                      ? (isArabic ? 'طلب دفع مرتبط بهذا الإعلان' : 'Paiement déjà lié à cette annonce')
+                                      : '$amount دج · $method${consumed ? (isArabic ? ' · مستعمل' : ' · Utilisé') : ''}';
+                                  return DropdownMenuItem<String?>(
+                                    value: id,
+                                    child: Text(label, overflow: TextOverflow.ellipsis),
+                                  );
+                                }),
+                              ],
+                              onChanged: _saving || _paymentRequestLocked
+                                  ? null
+                                  : (value) => setState(() => _selectedPaymentRequestId = value),
+                            ),
+                            if (_paymentRequestLocked)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  isArabic
+                                      ? 'طلب الدفع هذا مستهلك ومرتبط بهذا الإعلان، ولا يمكن تغييره.'
+                                      : 'Ce paiement est déjà consommé par cette annonce et ne peut plus être modifié.',
+                                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            if (_approvedPaymentRequests.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  isArabic
+                                      ? 'لا يوجد طلب دفع مقبول حالياً. يمكنك إرسال إثبات الدفع من هنا.'
+                                      : 'Aucun paiement approuvé pour le moment. Vous pouvez envoyer un justificatif ici.',
+                                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: _saving ? null : _openPaymentRequests,
+                                icon: const Icon(Icons.receipt_long_outlined),
+                                label: Text(isArabic ? 'إدارة طلبات الدفع' : 'Gérer les paiements'),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
                             Card(
                               color: t.colorScheme.surfaceContainerHighest,
                               child: Padding(
@@ -785,8 +918,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(isArabic
-                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى ترفع الصور ووصل الدفع وتتم مراجعة الإدارة والموافقة.'
-                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après ajout des photos, vérification du paiement et validation administrative.'),
+                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى تربط به طلب دفع مقبولاً وتوافق الإدارة على نشره.'
+                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après association d’un paiement approuvé et validation administrative.'),
                                     ),
                                   ],
                                 ),
