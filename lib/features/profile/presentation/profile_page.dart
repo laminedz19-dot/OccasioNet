@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../ads/presentation/my_listings_page.dart';
+import '../../admin/presentation/admin_dashboard_page.dart';
 import '../../notifications/presentation/notifications_page.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -18,6 +19,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final _nameController = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _isAdmin = false;
   String? _phone;
   String? _loadError;
 
@@ -27,12 +29,29 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _loadProfile();
+    _checkAdminRole();
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkAdminRole() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final role = await Supabase.instance.client
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .eq('role', 'admin')
+          .maybeSingle();
+      if (mounted) setState(() => _isAdmin = role != null);
+    } catch (_) {
+      // Keep the administrator entry hidden if role data is unavailable.
+    }
   }
 
   Future<void> _loadProfile() async {
@@ -56,13 +75,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
       final profile = await client
           .from('profiles')
-          .select('display_name, phone')
+          .select('full_name, phone')
           .eq('id', user.id)
           .maybeSingle();
 
       if (!mounted) return;
       _nameController.text =
-          (profile?['display_name'] as String?) ??
+          (profile?['full_name'] as String?) ??
           (user.userMetadata?['full_name'] as String?) ??
           '';
       _phone = (profile?['phone'] as String?) ??
@@ -88,7 +107,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final name = _nameController.text.trim();
       await Supabase.instance.client
           .from('profiles')
-          .update({'display_name': name})
+          .update({'full_name': name})
           .eq('id', user.id);
 
       await Supabase.instance.client.auth.updateUser(
@@ -293,6 +312,20 @@ class _ProfilePageState extends State<ProfilePage> {
                             icon: const Icon(Icons.inventory_2_outlined),
                             label: Text(isArabic ? 'إعلاناتي' : 'Mes annonces'),
                           ),
+                          if (_isAdmin) ...[
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: _saving
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => AdminDashboardPage(locale: widget.locale),
+                                        ),
+                                      ),
+                              icon: const Icon(Icons.admin_panel_settings_outlined),
+                              label: Text(isArabic ? 'لوحة الإدارة' : 'Administration'),
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
                             onPressed: _saving ? null : _signOut,
