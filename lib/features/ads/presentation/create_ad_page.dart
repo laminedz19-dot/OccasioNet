@@ -518,7 +518,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
           title: Text(isArabic ? 'تم حفظ المسودة' : 'Brouillon enregistré'),
           content: Text(isArabic
               ? 'حُفظ إعلانك وصوره كمسودة في حسابك. لن يظهر للناس قبل استكمال إجراءات الدفع ومراجعة الإدارة.'
-              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront visibles qu’après validation administrative. Un paiement approuvé associé sera consommé lors de la publication.'),
+              : 'Votre annonce et ses photos sont enregistrées en brouillon. Elles ne seront publiées qu’après association d’un paiement approuvé et validation administrative.'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -842,7 +842,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
                             ),
                             const SizedBox(height: 22),
                             Text(
-                              isArabic ? 'طلب الدفع (اختياري)' : 'Paiement approuvé (facultatif)',
+                              isArabic ? 'طلب الدفع (مطلوب للنشر)' : 'Paiement approuvé (requis pour publication)',
                               style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                             ),
                             const SizedBox(height: 8),
@@ -851,8 +851,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic
-                                    ? 'ربط طلب دفع مقبول بهذا الإعلان'
-                                    : 'Associer un paiement approuvé à cette annonce',
+                                    ? 'اختيار طلب دفع مقبول لهذا الإعلان'
+                                    : 'Choisir un paiement approuvé pour cette annonce',
                                 border: const OutlineInputBorder(),
                               ),
                               items: [
@@ -918,8 +918,8 @@ class _CreateAdPageState extends State<CreateAdPage> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(isArabic
-                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى تراجعه الإدارة. إذا ربطت به طلب دفع مقبولاً، فسيُستهلك عند نشر الإعلان.'
-                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après validation administrative. Un paiement approuvé associé sera consommé lors de la publication.'),
+                                          ? 'سيُحفظ الإعلان كمسودة أولاً. لن يظهر للناس حتى تربط به طلب دفع مقبولاً وتوافق الإدارة على نشره.'
+                                          : 'L’annonce sera d’abord enregistrée en brouillon. Elle ne sera visible qu’après association d’un paiement approuvé et validation administrative.'),
                                     ),
                                   ],
                                 ),
