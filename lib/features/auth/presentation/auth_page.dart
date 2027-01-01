@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -100,6 +101,54 @@ class _AuthPageState extends State<AuthPage> {
           : _friendlyError(error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_friendlyError(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _sendPasswordReset() async {
+    final email = _emailController.text.trim();
+    final at = email.indexOf('@');
+    final validEmail = at > 0 &&
+        at == email.lastIndexOf('@') &&
+        email.substring(at + 1).contains('.') &&
+        !email.contains(' ');
+    if (!validEmail) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل بريدك الإلكتروني الصحيح أولاً.')),
+      );
+      return;
+    }
+    if (!AppConfig.hasSupabaseConfiguration) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('خدمة الحسابات غير مهيأة حالياً.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: kIsWeb ? null : 'io.supabase.flutter://reset-callback/',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('إذا كان البريد مسجلاً، فستصلك رسالة لاسترجاع كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.'),
+          duration: Duration(seconds: 6),
+        ),
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_friendlyError(error))),
       );
     } catch (error) {
       if (!mounted) return;
@@ -327,6 +376,12 @@ class _AuthPageState extends State<AuthPage> {
                           onPressed: _isLoading ? null : _resendConfirmation,
                           icon: const Icon(Icons.mark_email_unread_outlined),
                           label: const Text('إعادة إرسال رسالة تأكيد البريد'),
+                        ),
+                      if (!_isSignUp)
+                        TextButton.icon(
+                          onPressed: _isLoading ? null : _sendPasswordReset,
+                          icon: const Icon(Icons.lock_reset_outlined),
+                          label: const Text('نسيت كلمة المرور؟'),
                         ),
                       if (!_isSignUp)
                         const Text(
