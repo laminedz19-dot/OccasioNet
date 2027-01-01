@@ -9,6 +9,7 @@ import '../../categories/data/category_repository.dart';
 import '../../categories/domain/category.dart';
 import '../../locations/data/location_repository.dart';
 import '../../locations/domain/wilaya.dart';
+import '../../payments/presentation/payment_requests_page.dart';
 
 class CreateAdPage extends StatefulWidget {
   const CreateAdPage({required this.locale, this.draftId, super.key});
@@ -35,6 +36,9 @@ class _CreateAdPageState extends State<CreateAdPage> {
   String? _categoryId;
   String? _wilayaCode;
   String? _communeId;
+  List<Map<String, dynamic>> _approvedPaymentRequests = [];
+  String? _selectedPaymentRequestId;
+  bool _paymentRequestLocked = false;
   String _condition = 'good';
   bool _loading = true;
   bool _saving = false;
@@ -78,6 +82,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _categories = results[0] as List<MarketplaceCategory>;
         _wilayas = results[1] as List<Wilaya>;
       });
+      await _loadAvailablePaymentRequests();
       if (_draftAdId != null) {
         await _loadDraft();
       } else if (mounted) {
@@ -92,6 +97,41 @@ class _CreateAdPageState extends State<CreateAdPage> {
             : 'Impossible de charger les catégories et les wilayas.';
       });
     }
+  }
+
+  Future<void> _loadAvailablePaymentRequests() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final rows = await _client
+          .from('payment_requests')
+          .select('id,amount_dzd,payment_method,status,consumed_listing_id')
+          .eq('user_id', user.id)
+          .inFilter('status', ['approved', 'consumed'])
+          .order('created_at', ascending: false)
+          .limit(100);
+      final available = rows
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) {
+            final status = row['status']?.toString();
+            final consumedListingId = row['consumed_listing_id']?.toString();
+            return (status == 'approved' && consumedListingId == null) ||
+                (status == 'consumed' && consumedListingId == _draftAdId);
+          })
+          .toList();
+      if (!mounted) return;
+      setState(() => _approvedPaymentRequests = available);
+    } catch (_) {
+      // Payment selection is optional; keep draft creation available.
+    }
+  }
+
+  void _openPaymentRequests() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentRequestsPage(locale: widget.locale),
+      ),
+    ).then((_) => _loadAvailablePaymentRequests());
   }
 
   Future<void> _loadDraft() async {
@@ -110,7 +150,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
     try {
       final row = await _client
           .from('listings')
-          .select('id,title,description,price_dzd,price,condition,category_id,wilaya_code,commune_id,image_urls,status')
+          .select('id,title,description,price_dzd,price,condition,category_id,wilaya_code,commune_id,image_urls,status,payment_request_id')
           .eq('id', _draftAdId!)
           .eq('seller_id', user.id)
           .eq('status', 'draft')
@@ -146,6 +186,10 @@ class _CreateAdPageState extends State<CreateAdPage> {
         _communes = communes;
         _communeId = row['commune_id']?.toString();
         _existingImageUrls = images;
+        _selectedPaymentRequestId = row['payment_request_id']?.toString();
+        _paymentRequestLocked = _selectedPaymentRequestId != null &&
+            !_approvedPaymentRequests.any((payment) =>
+                payment['id']?.toString() == _selectedPaymentRequestId);
         _loading = false;
       });
     } catch (_) {
@@ -402,6 +446,7 @@ class _CreateAdPageState extends State<CreateAdPage> {
         'price_dzd': price,
         'condition': _condition,
         'status': 'draft',
+        'payment_request_id': _selectedPaymentRequestId,
       };
       if (_draftAdId == null) {
         final row = await _client
