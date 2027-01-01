@@ -8,9 +8,15 @@ import '../../messaging/presentation/chat_page.dart';
 import '../../profile/presentation/public_seller_page.dart';
 
 class AdDetailsPage extends StatefulWidget {
-  const AdDetailsPage({required this.adId, required this.locale, super.key});
+  const AdDetailsPage({
+    required this.adId,
+    required this.locale,
+    this.ownerView = false,
+    super.key,
+  });
   final String adId;
   final Locale locale;
+  final bool ownerView;
   @override
   State<AdDetailsPage> createState() => _AdDetailsPageState();
 }
@@ -26,15 +32,15 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
   void initState() {
     super.initState();
     _ad = _loadAd();
-    _loadFavoriteState();
+    if (!widget.ownerView) _loadFavoriteState();
   }
 
   Future<Map<String, dynamic>?> _loadAd() async {
     final row = await Supabase.instance.client.from('listings').select(
-      'id,title,description,price_dzd,price,condition,created_at,image_urls,seller_id,category_id,'
+      'id,title,description,price_dzd,price,condition,status,created_at,image_urls,seller_id,category_id,'
       'categories(name_ar,name_fr),wilayas(name_ar,name_latin),'
       'communes(name_ar,name_latin)',
-    ).eq('id', widget.adId).eq('status', 'published').maybeSingle();
+    ).eq('id', widget.adId).maybeSingle();
     return row == null ? null : Map<String, dynamic>.from(row);
   }
 
@@ -244,6 +250,25 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     return (isArabic ? ar : fr)[value] ?? (isArabic ? 'حالة غير محددة' : 'État non précisé');
   }
 
+  String _listingStatusLabel(String? value) {
+    const ar = {
+      'draft': 'مسودة',
+      'rejected': 'مرفوض',
+      'hidden_by_admin': 'مخفي من الإدارة',
+      'sold': 'مباع',
+      'paused': 'متوقف مؤقتاً',
+    };
+    const fr = {
+      'draft': 'Brouillon',
+      'rejected': 'Refusée',
+      'hidden_by_admin': 'Masquée par admin',
+      'sold': 'Vendu',
+      'paused': 'En pause',
+    };
+    return (isArabic ? ar : fr)[value] ?? (isArabic ? 'غير منشور' : 'Non publiée');
+  }
+
+
   String _dateLabel(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '');
     if (date == null) return '';
@@ -346,6 +371,12 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (category.isNotEmpty) Chip(label: Text(category)),
+          if (ad['seller_id']?.toString() == Supabase.instance.client.auth.currentUser?.id &&
+              ad['status']?.toString() != 'published')
+            Chip(
+              avatar: const Icon(Icons.info_outline, size: 16),
+              label: Text(_listingStatusLabel(ad['status']?.toString())),
+            ),
           Chip(label: Text(_conditionLabel(ad['condition']?.toString()))),
           if (_dateLabel(ad['created_at']).isNotEmpty)
             Chip(avatar: const Icon(Icons.calendar_today_outlined, size: 16),
@@ -418,39 +449,41 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     child: Scaffold(
       appBar: AppBar(
         title: Text(isArabic ? 'تفاصيل الإعلان' : 'Détails de l’annonce'),
-        actions: [
-          IconButton(
-            tooltip: isArabic
-                ? (_isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة')
-                : (_isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'),
-            onPressed: _favoriteLoading ? null : _toggleFavorite,
-            icon: _favoriteLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
-          ),
-          PopupMenuButton<String>(
-            tooltip: isArabic ? 'خيارات الإعلان' : 'Options de l’annonce',
-            onSelected: (value) {
-              if (value == 'report') _reportListing();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'report',
-                child: Row(
-                  children: [
-                    const Icon(Icons.flag_outlined),
-                    const SizedBox(width: 10),
-                    Text(isArabic ? 'الإبلاغ عن الإعلان' : 'Signaler l’annonce'),
+        actions: widget.ownerView
+            ? const []
+            : [
+                IconButton(
+                  tooltip: isArabic
+                      ? (_isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة')
+                      : (_isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'),
+                  onPressed: _favoriteLoading ? null : _toggleFavorite,
+                  icon: _favoriteLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(_isFavorite ? Icons.favorite : Icons.favorite_border),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: isArabic ? 'خيارات الإعلان' : 'Options de l’annonce',
+                  onSelected: (value) {
+                    if (value == 'report') _reportListing();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'report',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.flag_outlined),
+                          const SizedBox(width: 10),
+                          Text(isArabic ? 'الإبلاغ عن الإعلان' : 'Signaler l’annonce'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
       ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _ad,

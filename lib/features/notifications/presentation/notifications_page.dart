@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ads/presentation/ad_details_page.dart';
 import '../../messaging/presentation/chat_page.dart';
+import '../../payments/presentation/payment_requests_page.dart';
 import '../data/notifications_repository.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -108,7 +109,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
         ),
       );
-    } else if (type == 'listing_published') {
+    } else if (const {
+      'listing_published',
+      'listing_rejected',
+      'listing_hidden',
+      'listing_sold',
+      'listing_paused',
+    }.contains(type)) {
       final listingId = payload['listing_id']?.toString();
       if (listingId == null || listingId.isEmpty) return;
       await Navigator.of(context).push(
@@ -116,7 +123,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
           builder: (_) => AdDetailsPage(
             adId: listingId,
             locale: widget.locale,
+            ownerView: true,
           ),
+        ),
+      );
+    } else if (type == 'payment_approved' || type == 'payment_rejected') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentRequestsPage(locale: widget.locale),
         ),
       );
     }
