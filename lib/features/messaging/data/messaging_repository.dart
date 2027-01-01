@@ -83,6 +83,45 @@ class MessagingRepository {
         .isFilter('read_at', null);
   }
 
+  Future<Map<String, dynamic>?> getReviewContext(String conversationId) async {
+    final row = await _client
+        .from('listing_conversations')
+        .select('listing_id,buyer_id,seller_id,listings(status,title)')
+        .eq('id', conversationId)
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  Future<bool> hasReviewedListing(String listingId) async {
+    final result = await _client.rpc(
+      'has_current_user_reviewed_listing',
+      params: {'p_listing_id': listingId},
+    );
+    return result == true;
+  }
+
+  Future<void> submitSellerReview({
+    required String listingId,
+    required String sellerId,
+    required int rating,
+    required String comment,
+  }) async {
+    if (rating < 1 || rating > 5) {
+      throw ArgumentError('Rating must be between 1 and 5.');
+    }
+    final text = comment.trim();
+    if (text.length > 500) {
+      throw ArgumentError('Review must be 500 characters or fewer.');
+    }
+    await _client.from('listing_reviews').insert({
+      'listing_id': listingId,
+      'reviewer_id': _userId,
+      'seller_id': sellerId,
+      'rating': rating,
+      'comment': text.isEmpty ? null : text,
+    });
+  }
+
   Future<void> sendMessage(String conversationId, String body) async {
     final text = body.trim();
     if (text.isEmpty || text.length > 2000) {
